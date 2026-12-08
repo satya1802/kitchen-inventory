@@ -142,7 +142,7 @@ def test_tc063_signed_in_account_can_view_add_edit_and_remove_only_their_own_ite
         json={"name": "Olive oil", "note": "For salad"},
         headers=_headers(tok),
     )
-    assert created.status_code == 200, created.text
+    assert created.status_code == 201, created.text
     item_id = created.json()["id"]
     assert item_id
 
@@ -187,7 +187,7 @@ def test_tc065_accounts_item_list_never_includes_another_accounts_items(
         json={"name": "Flour"},
         headers=_headers(token_a),
     )
-    assert created.status_code == 200, created.text
+    assert created.status_code == 201, created.text
 
     token_c = _signup(client, "carol@example.com")
 
@@ -212,7 +212,7 @@ def test_tc066_account_cannot_read_edit_or_delete_another_accounts_item_by_id(
         json={"name": "Sugar"},
         headers=_headers(token_d),
     )
-    assert created.status_code == 200, created.text
+    assert created.status_code == 201, created.text
     item_id = created.json()["id"]
     assert item_id
 
@@ -385,7 +385,10 @@ def test_tc054_reject_clearing_the_name_on_update(client: TestClient) -> None:
         headers=_headers(tok),
     )
     assert updated.status_code not in (200, 201), updated.text
-    assert updated.status_code == 422, updated.text
+    assert updated.status_code in (400, 422), updated.text
+    body = updated.json()
+    message = body.get("message") or body.get("detail") or ""
+    assert "name" in str(message).lower()
 
     item = _item_by_id(client, tok, item_id)
     assert item["name"] == "Olive oil"

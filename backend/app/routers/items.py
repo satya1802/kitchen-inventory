@@ -184,7 +184,10 @@ def update_item(
             raise HTTPException(ITEM_NAME_REQUIRED.status_code, ITEM_NAME_REQUIRED.message)
         item.name = name
     if "note" in fields_set:
-        item.note = payload.note
+        note = payload.note
+        if note is not None:
+            note = note.strip() or None
+        item.note = note
 
     item.updated_at = datetime.now(UTC)
     session.commit()

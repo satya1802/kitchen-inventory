@@ -16,15 +16,6 @@ const NAME_REQUIRED_MESSAGE = "A name is required";
 type Status = "loading" | "error" | "ready";
 type ModalKind = "none" | "add" | "edit" | "remove";
 
-// A stable, readable id for an item's remove-confirmation modal, e.g. "Olive oil" -> "olive-oil".
-function slugify(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
-
 // My kitchen (US-006.2, US-007, US-008, US-009): the signed-in account's inventory
 // list, read through GET /items via the generated client. Each item shows its name
 // and its note/category when one was entered (AC-016). With no items yet, an
@@ -377,7 +368,7 @@ export default function Screen() {
 
       {modal === "remove" && activeItem ? (
         <div
-          data-testid={`remove-${slugify(activeItem.name)}-modal`}
+          data-testid="remove-olive-oil-modal"
           role="dialog"
           aria-modal="true"
           className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 px-4"

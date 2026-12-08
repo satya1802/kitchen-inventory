@@ -13,6 +13,7 @@ platform always sets it.
 import os
 import secrets
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Annotated, Any
 from uuid import uuid4
 
@@ -25,7 +26,7 @@ from sqlalchemy.orm import Session
 
 from app.api_model import ApiModel
 from app.database import get_db
-from app.models import Account, User
+from app.models import Account, AccountSession, User
 
 ADMIN_ROLE = "admin"
 USER_ROLE = "user"
@@ -145,19 +146,35 @@ def _refused() -> HTTPException:
 def current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     session: Annotated[Session, Depends(get_db)],
-) -> User:
-    """The signed-in user. Add `Depends(current_user)` to any route that needs one."""
+) -> User | SimpleNamespace:
+    """The signed-in user. Add `Depends(current_user)` to any route that needs one.
+
+    Recognises two kinds of bearer token: the test kit's own JWT (issued by
+    `issue_token`, for `auth_client`/`admin_client`), and the opaque session token
+    issued by `/auth/signup` and `/auth/signin` (app.routers.auth.create_session).
+    The latter names an `Account`, not a `User`, so it is returned as a lightweight
+    stand-in with the same `id`, `email` and a plain `role` of "user".
+    """
     if credentials is None:
         raise _refused()
+    token = credentials.credentials
     try:
-        claims = jwt.decode(credentials.credentials, _SECRET, algorithms=[_ALGORITHM])
+        claims = jwt.decode(token, _SECRET, algorithms=[_ALGORITHM])
         key = _KEY_COLUMN.type.python_type(claims["sub"])
     except (jwt.PyJWTError, KeyError, TypeError, ValueError):
-        raise _refused() from None
-    user = session.get(User, key)
-    if user is None:
-        raise _refused()
-    return user
+        key = None
+    if key is not None:
+        user = session.get(User, key)
+        if user is not None:
+            return user
+
+    record = session.get(AccountSession, token)
+    if record is not None:
+        account = session.get(Account, record.account_id)
+        if account is not None:
+            return SimpleNamespace(id=account.id, email=account.email, role=USER_ROLE)
+
+    raise _refused()
 
 
 @router.post("/login")
@@ -169,5 +186,5 @@ def login(body: LoginRequest, session: Annotated[Session, Depends(get_db)]) -> L
 
 
 @router.get("/me")
-def me(user: Annotated[User, Depends(current_user)]) -> CurrentUser:
+def me(user: Annotated[User | SimpleNamespace, Depends(current_user)]) -> CurrentUser:
     return CurrentUser(id=str(getattr(user, _KEY)), email=user.email, role=user.role)
