@@ -122,3 +122,21 @@ class ItemListResponse(ApiModel):
     """Body of GET /items (AC-016, AC-017): the signed-in account's items, empty when none."""
 
     items: list[ItemRead]
+
+
+class ItemCreateRequest(ApiModel):
+    """Body of POST /items (AC-014): add an item to the signed-in account's own inventory."""
+
+    name: str = Field(min_length=1)
+    note: str | None = None
+
+
+class ItemUpdateRequest(ApiModel):
+    """Body of PUT /items/{id} (AC-014, AC-015): update the owner's item.
+
+    Both fields are optional so a caller can send only the one it changes. Clearing
+    `name` (an empty value) is rejected; clearing `note` is allowed.
+    """
+
+    name: str | None = None
+    note: str | None = None

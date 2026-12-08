@@ -44,3 +44,17 @@ NOT_SIGNED_IN = ErrorCode(
     status.HTTP_401_UNAUTHORIZED,
     "Sign in to view your inventory.",
 )
+
+# PUT /items/{id}, DELETE /items/{id} (AC-015): the item does not exist, or belongs to
+# another account, so it can never be read, edited or deleted. The same response either
+# way, so one account can never use it to learn whether an id belongs to someone else.
+ITEM_NOT_FOUND = ErrorCode(
+    status.HTTP_404_NOT_FOUND,
+    "Item not found.",
+)
+
+# PUT /items/{id} (AC-014): clearing the name is rejected; only the note may be cleared.
+ITEM_NAME_REQUIRED = ErrorCode(
+    status.HTTP_400_BAD_REQUEST,
+    "Item name cannot be empty.",
+)

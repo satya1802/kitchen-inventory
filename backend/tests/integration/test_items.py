@@ -109,3 +109,131 @@ def test_tc013_list_items_returns_empty_list_for_a_new_account(auth_client: Test
 
     assert response.status_code == 200, response.text
     assert response.json()["items"] == []
+
+
+# US-005: keep each account's inventory private.
+
+
+def _signup(client: TestClient, email: str) -> str:
+    response = client.post(
+        "/auth/signup",
+        json={"email": email, "password": "Secret123!"},
+    )
+    assert response.status_code == 200, response.text
+    tok = response.json()["token"]
+    assert tok
+    return tok
+
+
+def _headers(tok: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {tok}"}
+
+
+# AC-014: a signed-in account only ever sees and changes its own items.
+
+
+def test_tc063_signed_in_account_can_view_add_edit_and_remove_only_their_own_items(
+    client: TestClient,
+) -> None:
+    tok = _signup(client, "alice@example.com")
+
+    created = client.post(
+        "/items",
+        json={"name": "Olive oil", "note": "For salad"},
+        headers=_headers(tok),
+    )
+    assert created.status_code == 200, created.text
+    item_id = created.json()["id"]
+    assert item_id
+
+    listed = client.get("/items", headers=_headers(tok))
+    assert listed.status_code == 200, listed.text
+    items = listed.json()["items"]
+    assert len(items) == 1
+    assert items[0]["name"] == "Olive oil"
+    assert items[0].get("note") == "For salad"
+
+    updated = client.put(
+        f"/items/{item_id}",
+        json={"name": "Olive oil (large)"},
+        headers=_headers(tok),
+    )
+    assert updated.status_code == 200, updated.text
+
+    listed_after_edit = client.get("/items", headers=_headers(tok))
+    assert listed_after_edit.status_code == 200, listed_after_edit.text
+    items_after_edit = listed_after_edit.json()["items"]
+    assert len(items_after_edit) == 1
+    assert items_after_edit[0]["name"] == "Olive oil (large)"
+
+    deleted = client.delete(f"/items/{item_id}", headers=_headers(tok))
+    assert deleted.status_code in (200, 204), deleted.text
+
+    listed_after_delete = client.get("/items", headers=_headers(tok))
+    assert listed_after_delete.status_code == 200, listed_after_delete.text
+    assert listed_after_delete.json()["items"] == []
+
+
+# AC-015: one account can never see or modify another account's items.
+
+
+def test_tc065_accounts_item_list_never_includes_another_accounts_items(
+    client: TestClient,
+) -> None:
+    token_a = _signup(client, "alice@example.com")
+
+    created = client.post(
+        "/items",
+        json={"name": "Flour"},
+        headers=_headers(token_a),
+    )
+    assert created.status_code == 200, created.text
+
+    token_c = _signup(client, "carol@example.com")
+
+    listed_c = client.get("/items", headers=_headers(token_c))
+    assert listed_c.status_code == 200, listed_c.text
+    items_c = listed_c.json()["items"]
+    assert items_c == []
+    assert "Flour" not in [item["name"] for item in items_c]
+
+    listed_a = client.get("/items", headers=_headers(token_a))
+    assert listed_a.status_code == 200, listed_a.text
+    assert [item["name"] for item in listed_a.json()["items"]] == ["Flour"]
+
+
+def test_tc066_account_cannot_read_edit_or_delete_another_accounts_item_by_id(
+    client: TestClient,
+) -> None:
+    token_d = _signup(client, "dave@example.com")
+
+    created = client.post(
+        "/items",
+        json={"name": "Sugar"},
+        headers=_headers(token_d),
+    )
+    assert created.status_code == 200, created.text
+    item_id = created.json()["id"]
+    assert item_id
+
+    token_e = _signup(client, "erin@example.com")
+
+    updated = client.put(
+        f"/items/{item_id}",
+        json={"name": "Sugar (changed)"},
+        headers=_headers(token_e),
+    )
+    assert updated.status_code in (403, 404), updated.text
+
+    deleted = client.delete(f"/items/{item_id}", headers=_headers(token_e))
+    assert deleted.status_code in (403, 404), deleted.text
+
+    listed_e = client.get("/items", headers=_headers(token_e))
+    assert listed_e.status_code == 200, listed_e.text
+    assert listed_e.json()["items"] == []
+
+    listed_d = client.get("/items", headers=_headers(token_d))
+    assert listed_d.status_code == 200, listed_d.text
+    items_d = listed_d.json()["items"]
+    assert len(items_d) == 1
+    assert items_d[0]["name"] == "Sugar"
