@@ -253,7 +253,7 @@ export default function Screen() {
           aria-modal="true"
           className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 px-4"
         >
-          <div className="w-full max-w-sm rounded-[var(--brand-radius)] bg-white p-6 shadow-lg">
+          <div className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-[var(--brand-radius)] bg-white p-6 shadow-lg">
             <h2 className="text-lg font-semibold text-slate-900">Add item</h2>
             <form
               data-testid="form-1"
@@ -288,11 +288,17 @@ export default function Screen() {
                   type="button"
                   variant="secondary"
                   data-testid="cancel-btn"
+                  className="w-full sm:w-auto"
                   onClick={closeModal}
                 >
                   Cancel
                 </Button>
-                <Button type="submit" data-testid="save-item-btn" disabled={addSaving}>
+                <Button
+                  type="submit"
+                  data-testid="save-item-btn"
+                  className="w-full sm:w-auto"
+                  disabled={addSaving}
+                >
                   Save item
                 </Button>
               </div>
@@ -308,7 +314,7 @@ export default function Screen() {
           aria-modal="true"
           className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 px-4"
         >
-          <div className="w-full max-w-sm rounded-[var(--brand-radius)] bg-white p-6 shadow-lg">
+          <div className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-[var(--brand-radius)] bg-white p-6 shadow-lg">
             <h2 className="text-lg font-semibold text-slate-900">Edit item</h2>
             <form
               data-testid="form-2"
@@ -338,25 +344,32 @@ export default function Screen() {
                   {editError}
                 </p>
               ) : null}
-              <div className="mt-2 flex items-center justify-between gap-2">
+              <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <Button
                   type="button"
                   variant="danger"
                   data-testid="remove-item-btn"
+                  className="w-full sm:w-auto"
                   onClick={openRemoveConfirm}
                 >
                   Remove item
                 </Button>
-                <div className="flex gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row">
                   <Button
                     type="button"
                     variant="secondary"
                     data-testid="cancel-btn-2"
+                    className="w-full sm:w-auto"
                     onClick={closeModal}
                   >
                     Cancel
                   </Button>
-                  <Button type="submit" data-testid="save-changes-btn" disabled={editSaving}>
+                  <Button
+                    type="submit"
+                    data-testid="save-changes-btn"
+                    className="w-full sm:w-auto"
+                    disabled={editSaving}
+                  >
                     Save changes
                   </Button>
                 </div>

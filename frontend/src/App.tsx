@@ -95,7 +95,14 @@ export default function App() {
             </RequireSession>
           }
         />
-        <Route path="/getting-started" element={<GettingStarted />} />
+        <Route
+          path="/getting-started"
+          element={
+            <RequireSession>
+              <GettingStarted />
+            </RequireSession>
+          }
+        />
       </Route>
       <Route path="/sign-in" element={<SignIn />} />
       <Route path="/sign-up" element={<SignUp />} />
