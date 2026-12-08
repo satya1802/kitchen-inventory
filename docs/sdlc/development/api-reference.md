@@ -13,10 +13,10 @@
 | POST | /auth/signout | signout | `backend/app/routers/auth.py:140` | — |
 | POST | /auth/signup | signup | `backend/app/routers/auth.py:86` | — |
 | GET | /health | health | `backend/app/main.py:106` | Liveness probe, and the only route here that is not a stub. |
-| GET | /items | list_items | `backend/app/routers/items.py:97` | — |
-| POST | /items | create_item | `backend/app/routers/items.py:116` | — |
-| DELETE | /items/{item_id} | delete_item | `backend/app/routers/items.py:198` | — |
-| PUT | /items/{item_id} | update_item | `backend/app/routers/items.py:151` | — |
+| GET | /items | list_items | `backend/app/routers/items.py:119` | — |
+| POST | /items | create_item | `backend/app/routers/items.py:138` | — |
+| DELETE | /items/{item_id} | delete_item | `backend/app/routers/items.py:228` | — |
+| PUT | /items/{item_id} | update_item | `backend/app/routers/items.py:181` | — |
 <!-- sdlc:auto:end endpoints -->
 
 <!-- sdlc:auto:start drift -->
@@ -34,5 +34,5 @@
 <!-- sdlc:auto:end drift -->
 
 <!-- sdlc:auto:start source -->
-Generated from commit `3030a1b`
+Generated from commit `4425747`
 <!-- sdlc:auto:end source -->
