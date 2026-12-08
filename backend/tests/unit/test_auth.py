@@ -5,16 +5,27 @@ no PostgreSQL and no migrations: it is only exercising app.routers.auth and app.
 the schema itself (that is covered by the Alembic migration and the integration tests).
 """
 
+import secrets
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 
 import pytest
+from fastapi import HTTPException
 from pydantic import ValidationError
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from app.auth import hash_password, verify_password
 from app.database import Base
-from app.routers.auth import create_account, create_session, find_account
+from app.models import AccountSession
+from app.routers.auth import (
+    SESSION_INACTIVITY_TIMEOUT,
+    create_account,
+    create_session,
+    find_account,
+    revoke_session,
+)
+from app.routers.items import current_account
 from app.schemas import PASSWORD_MIN_LENGTH, SignupRequest
 
 
@@ -88,3 +99,97 @@ def test_ac003_accepts_a_password_at_the_minimum_length() -> None:
     request = SignupRequest(email="rae@example.com", password=password)
 
     assert request.password == password
+
+
+def _credentials(token: str) -> object:
+    return type("Creds", (), {"credentials": token})()
+
+
+def test_ac011_revoke_session_deletes_the_token(session: Session) -> None:
+    pw = secrets.token_urlsafe(16)
+    account = create_account(session, email="sana@example.com", password=pw)
+    token = create_session(session, account)
+
+    assert revoke_session(session, token.token) is True
+    assert session.get(AccountSession, token.token) is None
+
+
+def test_ac011_revoking_an_unknown_token_reports_nothing_to_revoke(session: Session) -> None:
+    assert revoke_session(session, "no-such-token") is False
+
+
+def test_ac011_ac013_a_revoked_session_token_is_rejected_by_current_account(
+    session: Session,
+) -> None:
+    pw = secrets.token_urlsafe(16)
+    account = create_account(session, email="toby@example.com", password=pw)
+    token = create_session(session, account)
+    assert revoke_session(session, token.token) is True
+    session.commit()
+
+    with pytest.raises(HTTPException) as exc_info:
+        current_account(_credentials(token.token), session)
+
+    assert exc_info.value.status_code == 401
+
+
+def test_ac012_a_session_idle_past_the_inactivity_timeout_is_rejected(session: Session) -> None:
+    pw = secrets.token_urlsafe(16)
+    account = create_account(session, email="uma@example.com", password=pw)
+    now = datetime.now(UTC)
+    record = AccountSession(
+        token="test-expired-token-001",
+        account_id=account.id,
+        created_at=now - SESSION_INACTIVITY_TIMEOUT - timedelta(minutes=5),
+        last_active_at=now - SESSION_INACTIVITY_TIMEOUT - timedelta(minutes=5),
+        expires_at=now + timedelta(days=30),
+    )
+    session.add(record)
+    session.flush()
+
+    with pytest.raises(HTTPException) as exc_info:
+        current_account(_credentials("test-expired-token-001"), session)
+
+    assert exc_info.value.status_code == 401
+
+
+def test_ac012_a_session_active_within_the_inactivity_timeout_is_accepted(
+    session: Session,
+) -> None:
+    pw = secrets.token_urlsafe(16)
+    account = create_account(session, email="vera@example.com", password=pw)
+    now = datetime.now(UTC)
+    record = AccountSession(
+        token="still-active-token",
+        account_id=account.id,
+        created_at=now - timedelta(minutes=1),
+        last_active_at=now - timedelta(minutes=1),
+        expires_at=now + timedelta(days=30),
+    )
+    session.add(record)
+    session.flush()
+
+    resolved = current_account(_credentials("still-active-token"), session)
+
+    assert resolved.id == account.id
+
+
+def test_ac012_a_successful_access_refreshes_last_active_at(session: Session) -> None:
+    pw = secrets.token_urlsafe(16)
+    account = create_account(session, email="wade@example.com", password=pw)
+    now = datetime.now(UTC)
+    record = AccountSession(
+        token="refresh-me-token",
+        account_id=account.id,
+        created_at=now - timedelta(minutes=10),
+        last_active_at=now - timedelta(minutes=10),
+        expires_at=now + timedelta(days=30),
+    )
+    session.add(record)
+    session.flush()
+
+    current_account(_credentials("refresh-me-token"), session)
+
+    refreshed = session.get(AccountSession, "refresh-me-token")
+    assert refreshed is not None
+    assert refreshed.last_active_at.replace(tzinfo=UTC) > now - timedelta(minutes=9)

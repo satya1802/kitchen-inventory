@@ -78,6 +78,13 @@ class SigninResponse(ApiModel):
     account: AccountRead
 
 
+class SignoutResponse(ApiModel):
+    """Returned by POST /auth/signout once the current session token has been revoked
+    (AC-011, AC-012, AC-013)."""
+
+    message: str
+
+
 class PasswordResetRequest(ApiModel):
     """Body of POST /auth/password-reset/request (AC-007, AC-008)."""
 
@@ -115,3 +122,21 @@ class ItemListResponse(ApiModel):
     """Body of GET /items (AC-016, AC-017): the signed-in account's items, empty when none."""
 
     items: list[ItemRead]
+
+
+class ItemCreateRequest(ApiModel):
+    """Body of POST /items (AC-014): add an item to the signed-in account's own inventory."""
+
+    name: str = Field(min_length=1)
+    note: str | None = None
+
+
+class ItemUpdateRequest(ApiModel):
+    """Body of PUT /items/{id} (AC-014, AC-015): update the owner's item.
+
+    Both fields are optional so a caller can send only the one it changes. Clearing
+    `name` (an empty value) is rejected; clearing `note` is allowed.
+    """
+
+    name: str | None = None
+    note: str | None = None

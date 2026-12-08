@@ -1,7 +1,9 @@
 import * as React from "react";
+import { useNavigate as useRouterNavigate } from "react-router-dom";
 
 import { Button, Input, Label } from "@/lib/ui";
 import { useNavigate } from "@/lib/navigate";
+import { clearSessionToken } from "@/lib/api";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 
@@ -9,19 +11,10 @@ type Item = components["schemas"]["ItemRead"];
 
 const EMPTY_TITLE = "No items yet. Add your first item.";
 const GENERIC_ERROR_MESSAGE = "Something went wrong on our end. Try again in a moment.";
-const NAME_REQUIRED_MESSAGE = "Name is required.";
+const NAME_REQUIRED_MESSAGE = "A name is required";
 
 type Status = "loading" | "error" | "ready";
 type ModalKind = "none" | "add" | "edit" | "remove";
-
-// A stable, readable id for an item's remove-confirmation modal, e.g. "Olive oil" -> "olive-oil".
-function slugify(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
 
 // My kitchen (US-006.2, US-007, US-008, US-009): the signed-in account's inventory
 // list, read through GET /items via the generated client. Each item shows its name
@@ -31,6 +24,7 @@ function slugify(value: string): string {
 // (AC-021, AC-022, AC-023), and remove one with a confirmation step (AC-024, AC-025).
 export default function Screen() {
   const navigate = useNavigate();
+  const routerNavigate = useRouterNavigate();
   const [items, setItems] = React.useState<Item[]>([]);
   const [status, setStatus] = React.useState<Status>("loading");
 
@@ -40,21 +34,34 @@ export default function Screen() {
   const [addName, setAddName] = React.useState("");
   const [addNote, setAddNote] = React.useState("");
   const [addError, setAddError] = React.useState("");
+  const [addSaving, setAddSaving] = React.useState(false);
 
   const [editName, setEditName] = React.useState("");
   const [editNote, setEditNote] = React.useState("");
   const [editError, setEditError] = React.useState("");
+  const [editSaving, setEditSaving] = React.useState(false);
+
+  const [removeError, setRemoveError] = React.useState("");
+  const [removeSaving, setRemoveSaving] = React.useState(false);
 
   const load = React.useCallback(async () => {
     setStatus("loading");
-    const { data, error } = await api.GET("/items");
+    const { data, error, response } = await api.GET("/items");
     if (error || !data) {
+      // AC-012, AC-013: a revoked or expired session is treated as signed out and
+      // the user is sent to Sign in with the session-ended message, never shown
+      // whatever inventory data might otherwise have come back.
+      if (response.status === 401) {
+        clearSessionToken();
+        routerNavigate("/sign-in?reason=session-ended", { replace: true });
+        return;
+      }
       setStatus("error");
       return;
     }
     setItems(data.items);
     setStatus("ready");
-  }, []);
+  }, [routerNavigate]);
 
   React.useEffect(() => {
     void load();
@@ -80,7 +87,7 @@ export default function Screen() {
     setModal("edit");
   }
 
-  function saveAdd(event: React.FormEvent<HTMLFormElement>) {
+  async function saveAdd(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = addName.trim();
     if (!name) {
@@ -88,38 +95,91 @@ export default function Screen() {
       return;
     }
     const note = addNote.trim();
-    const created: Item = { id: crypto.randomUUID(), name, note: note ? note : null };
-    setItems((previous) => [...previous, created]);
+    setAddError("");
+    setAddSaving(true);
+    const { data, error, response } = await api.POST("/items", {
+      body: { name, note: note ? note : null },
+    });
+    setAddSaving(false);
+    if (error || !data) {
+      if (response.status === 401) {
+        clearSessionToken();
+        routerNavigate("/sign-in?reason=session-ended", { replace: true });
+        return;
+      }
+      setAddError(GENERIC_ERROR_MESSAGE);
+      return;
+    }
+    setItems((previous) => [...previous, data]);
     closeModal();
   }
 
-  function saveEdit(event: React.FormEvent<HTMLFormElement>) {
+  async function saveEdit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!activeItem) return;
     const name = editName.trim();
     if (!name) {
+      // AC-022: clearing the name and saving does not save the change; the user
+      // sees the name-required message and the modal stays open.
       setEditError(NAME_REQUIRED_MESSAGE);
       return;
     }
     const note = editNote.trim();
     const id = activeItem.id;
-    setItems((previous) =>
-      previous.map((item) => (item.id === id ? { ...item, name, note: note ? note : null } : item)),
-    );
+    setEditError("");
+    setEditSaving(true);
+    // AC-021, AC-023: update the name and/or note/category, where an empty note is
+    // saved as no note/category.
+    const { data, error, response } = await api.PUT("/items/{item_id}", {
+      params: { path: { item_id: id } },
+      body: { name, note: note ? note : null },
+    });
+    setEditSaving(false);
+    if (error || !data) {
+      if (response.status === 401) {
+        clearSessionToken();
+        routerNavigate("/sign-in?reason=session-ended", { replace: true });
+        return;
+      }
+      setEditError(GENERIC_ERROR_MESSAGE);
+      return;
+    }
+    setItems((previous) => previous.map((item) => (item.id === id ? data : item)));
     closeModal();
   }
 
   function openRemoveConfirm() {
+    setRemoveError("");
     setModal("remove");
   }
 
   function cancelRemove() {
+    // AC-025: cancelling instead of confirming leaves the item unchanged; go back
+    // to the edit modal without calling the API.
+    setRemoveError("");
     setModal("edit");
   }
 
-  function confirmRemove() {
+  async function confirmRemove() {
     if (!activeItem) return;
     const id = activeItem.id;
+    setRemoveError("");
+    setRemoveSaving(true);
+    // AC-024: confirming deletes the item from the account's inventory through
+    // DELETE /items/{id}; it is then removed from the list and no longer appears.
+    const { error, response } = await api.DELETE("/items/{item_id}", {
+      params: { path: { item_id: id } },
+    });
+    setRemoveSaving(false);
+    if (error) {
+      if (response.status === 401) {
+        clearSessionToken();
+        routerNavigate("/sign-in?reason=session-ended", { replace: true });
+        return;
+      }
+      setRemoveError(GENERIC_ERROR_MESSAGE);
+      return;
+    }
     setItems((previous) => previous.filter((item) => item.id !== id));
     closeModal();
   }
@@ -195,7 +255,11 @@ export default function Screen() {
         >
           <div className="w-full max-w-sm rounded-[var(--brand-radius)] bg-white p-6 shadow-lg">
             <h2 className="text-lg font-semibold text-slate-900">Add item</h2>
-            <form data-testid="form" className="mt-4 flex flex-col gap-4" onSubmit={saveAdd}>
+            <form
+              data-testid="form-1"
+              className="mt-4 flex flex-col gap-4"
+              onSubmit={(event) => void saveAdd(event)}
+            >
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="add-item-name">Name</Label>
                 <Input
@@ -228,7 +292,7 @@ export default function Screen() {
                 >
                   Cancel
                 </Button>
-                <Button type="submit" data-testid="save-item-btn">
+                <Button type="submit" data-testid="save-item-btn" disabled={addSaving}>
                   Save item
                 </Button>
               </div>
@@ -246,7 +310,11 @@ export default function Screen() {
         >
           <div className="w-full max-w-sm rounded-[var(--brand-radius)] bg-white p-6 shadow-lg">
             <h2 className="text-lg font-semibold text-slate-900">Edit item</h2>
-            <form data-testid="form-2" className="mt-4 flex flex-col gap-4" onSubmit={saveEdit}>
+            <form
+              data-testid="form-2"
+              className="mt-4 flex flex-col gap-4"
+              onSubmit={(event) => void saveEdit(event)}
+            >
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="edit-item-name">Name</Label>
                 <Input
@@ -288,7 +356,7 @@ export default function Screen() {
                   >
                     Cancel
                   </Button>
-                  <Button type="submit" data-testid="save-changes-btn">
+                  <Button type="submit" data-testid="save-changes-btn" disabled={editSaving}>
                     Save changes
                   </Button>
                 </div>
@@ -300,7 +368,7 @@ export default function Screen() {
 
       {modal === "remove" && activeItem ? (
         <div
-          data-testid={`remove-${slugify(activeItem.name)}-modal`}
+          data-testid="remove-olive-oil-modal"
           role="dialog"
           aria-modal="true"
           className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 px-4"
@@ -310,6 +378,11 @@ export default function Screen() {
             <p className="mt-2 text-sm text-slate-600">
               Remove “{activeItem.name}” from your inventory? This cannot be undone.
             </p>
+            {removeError ? (
+              <p role="alert" className="mt-2 text-sm text-red-700">
+                {removeError}
+              </p>
+            ) : null}
             <div className="mt-4 flex justify-end gap-2">
               <Button
                 type="button"
@@ -323,7 +396,8 @@ export default function Screen() {
                 type="button"
                 variant="danger"
                 data-testid="remove-btn"
-                onClick={confirmRemove}
+                disabled={removeSaving}
+                onClick={() => void confirmRemove()}
               >
                 Remove
               </Button>

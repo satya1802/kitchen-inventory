@@ -46,3 +46,10 @@ export function clearSessionToken(): void {
     // Nothing to clear if storage was never reachable.
   }
 }
+
+// AC-013: an inventory screen checks this before trusting it has a session at all,
+// so a visitor who never signed in (or whose session already ended) is sent to
+// Sign in instead of being shown a blank or partial inventory.
+export function hasSessionToken(): boolean {
+  return Boolean(getSessionToken());
+}

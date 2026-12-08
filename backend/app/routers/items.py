@@ -1,22 +1,32 @@
-"""List the signed-in account's kitchen inventory (US-006).
+"""The signed-in account's own kitchen inventory (US-006, US-005).
 
 GET /items returns each item's name and its optional note/category, or an empty list
-when the account has none yet (AC-016, AC-017).
+when the account has none yet (AC-016, AC-017). POST, PUT and DELETE add, edit and
+remove an item of the signed-in account's own inventory, and never another account's
+(AC-014, AC-015).
 """
 
 from datetime import UTC, datetime
 from typing import Annotated
+from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import decode_token
 from app.database import get_db
-from app.errors import NOT_SIGNED_IN
+from app.errors import ITEM_NAME_REQUIRED, ITEM_NOT_FOUND, NOT_SIGNED_IN
 from app.models import Account, AccountSession, Item
-from app.schemas import ErrorResponse, ItemListResponse, ItemRead
+from app.routers.auth import SESSION_INACTIVITY_TIMEOUT
+from app.schemas import (
+    ErrorResponse,
+    ItemCreateRequest,
+    ItemListResponse,
+    ItemRead,
+    ItemUpdateRequest,
+)
 
 router = APIRouter(prefix="/items", tags=["Items"])
 
@@ -27,19 +37,30 @@ def current_account(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     session: Annotated[Session, Depends(get_db)],
 ) -> Account:
-    """The signed-in account behind a valid, unexpired session token (AC-016, AC-017).
+    """The signed-in account behind a valid, unexpired, still-active session token
+    (AC-016, AC-017, AC-012, AC-013).
 
     Add `Depends(current_account)` to any route under /items that needs the caller's
-    own account rather than a value taken from the request body.
+    own account rather than a value taken from the request body. A session revoked by
+    sign-out (app.routers.auth.revoke_session) no longer has a row to find, and one
+    idle longer than SESSION_INACTIVITY_TIMEOUT is treated as signed out even though it
+    has not reached its absolute expires_at yet.
     """
     token = credentials.credentials if credentials is not None else None
     account: Account | None = None
     if token:
+        now = datetime.now(UTC)
         record = session.scalars(
             select(AccountSession).where(AccountSession.token == token)
         ).first()
-        if record is not None and record.expires_at > datetime.now(UTC):
+        if (
+            record is not None
+            and record.expires_at > now
+            and record.last_active_at + SESSION_INACTIVITY_TIMEOUT > now
+        ):
             account = session.get(Account, record.account_id)
+            record.last_active_at = now
+            session.commit()
         if account is None:
             # Not an opaque session token: maybe the test kit's JWT instead
             # (app.auth.ensure_user mirrors an account for every such user).
@@ -61,6 +82,18 @@ def list_account_items(session: Session, account: Account) -> list[Item]:
     )
 
 
+def find_own_item(session: Session, account: Account, item_id: str) -> Item | None:
+    """The item, only when it belongs to `account`; otherwise None (AC-014, AC-015).
+
+    An item that exists but belongs to someone else is treated exactly like one that
+    does not exist, so a caller can never use the response to learn whether an id
+    belongs to another account.
+    """
+    return session.scalars(
+        select(Item).where(Item.id == item_id, Item.account_id == account.id)
+    ).first()
+
+
 @router.get(
     "",
     responses={
@@ -78,3 +111,113 @@ def list_items(
     return ItemListResponse(
         items=[ItemRead(id=item.id, name=item.name, note=item.note) for item in items]
     )
+
+
+@router.post(
+    "",
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        NOT_SIGNED_IN.status_code: {
+            "model": ErrorResponse,
+            "description": NOT_SIGNED_IN.message,
+        },
+    },
+)
+def create_item(
+    payload: ItemCreateRequest,
+    account: Annotated[Account, Depends(current_account)],
+    session: Annotated[Session, Depends(get_db)],
+) -> ItemRead:
+    """Add an item to the signed-in account's own inventory (AC-014)."""
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(ITEM_NAME_REQUIRED.status_code, ITEM_NAME_REQUIRED.message)
+
+    now = datetime.now(UTC)
+    item = Item(
+        id=str(uuid4()),
+        account_id=account.id,
+        name=name,
+        note=payload.note,
+        created_at=now,
+        updated_at=now,
+    )
+    session.add(item)
+    session.commit()
+    session.refresh(item)
+    return ItemRead(id=item.id, name=item.name, note=item.note)
+
+
+@router.put(
+    "/{item_id}",
+    responses={
+        NOT_SIGNED_IN.status_code: {
+            "model": ErrorResponse,
+            "description": NOT_SIGNED_IN.message,
+        },
+        ITEM_NOT_FOUND.status_code: {
+            "model": ErrorResponse,
+            "description": ITEM_NOT_FOUND.message,
+        },
+        ITEM_NAME_REQUIRED.status_code: {
+            "model": ErrorResponse,
+            "description": ITEM_NAME_REQUIRED.message,
+        },
+    },
+)
+def update_item(
+    item_id: str,
+    payload: ItemUpdateRequest,
+    account: Annotated[Account, Depends(current_account)],
+    session: Annotated[Session, Depends(get_db)],
+) -> ItemRead:
+    """Update the name and/or note of one of the signed-in account's own items
+    (AC-014, AC-015)."""
+    item = find_own_item(session, account, item_id)
+    if item is None:
+        raise HTTPException(ITEM_NOT_FOUND.status_code, ITEM_NOT_FOUND.message)
+
+    fields_set = payload.model_fields_set
+    if "name" in fields_set:
+        name = (payload.name or "").strip()
+        if not name:
+            raise HTTPException(ITEM_NAME_REQUIRED.status_code, ITEM_NAME_REQUIRED.message)
+        item.name = name
+    if "note" in fields_set:
+        note = payload.note
+        if note is not None:
+            note = note.strip() or None
+        item.note = note
+
+    item.updated_at = datetime.now(UTC)
+    session.commit()
+    session.refresh(item)
+    return ItemRead(id=item.id, name=item.name, note=item.note)
+
+
+@router.delete(
+    "/{item_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        NOT_SIGNED_IN.status_code: {
+            "model": ErrorResponse,
+            "description": NOT_SIGNED_IN.message,
+        },
+        ITEM_NOT_FOUND.status_code: {
+            "model": ErrorResponse,
+            "description": ITEM_NOT_FOUND.message,
+        },
+    },
+)
+def delete_item(
+    item_id: str,
+    account: Annotated[Account, Depends(current_account)],
+    session: Annotated[Session, Depends(get_db)],
+) -> None:
+    """Delete one of the signed-in account's own items (AC-014, AC-015)."""
+    item = find_own_item(session, account, item_id)
+    if item is None:
+        raise HTTPException(ITEM_NOT_FOUND.status_code, ITEM_NOT_FOUND.message)
+
+    session.delete(item)
+    session.commit()

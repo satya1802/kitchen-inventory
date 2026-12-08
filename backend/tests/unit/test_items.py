@@ -11,12 +11,21 @@ from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
+from pydantic import ValidationError
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from app.database import Base
 from app.models import Account, AccountSession, Item
-from app.routers.items import current_account, list_account_items
+from app.routers.items import (
+    create_item,
+    current_account,
+    delete_item,
+    find_own_item,
+    list_account_items,
+    update_item,
+)
+from app.schemas import ItemCreateRequest, ItemUpdateRequest
 
 
 @pytest.fixture
@@ -145,3 +154,136 @@ def test_ac016_an_unknown_token_is_rejected(session: Session) -> None:
         current_account(credentials, session)
 
     assert exc_info.value.status_code == 401
+
+
+def test_ac014_create_item_adds_it_to_the_signed_in_account(session: Session) -> None:
+    account = _make_account(session)
+
+    result = create_item(ItemCreateRequest(name="Olive oil", note="For salad"), account, session)
+
+    assert result.name == "Olive oil"
+    assert result.note == "For salad"
+    stored = list_account_items(session, account)
+    assert [item.account_id for item in stored] == [account.id]
+
+
+def test_ac014_create_item_rejects_a_blank_name(session: Session) -> None:
+    account = _make_account(session)
+
+    with pytest.raises(HTTPException) as exc_info:
+        create_item(ItemCreateRequest(name="   "), account, session)
+
+    assert exc_info.value.status_code == 400
+
+
+def test_ac014_update_item_changes_name_and_note(session: Session) -> None:
+    account = _make_account(session)
+    item = _make_item(session, account, "Olive oil", "For salad")
+
+    result = update_item(item.id, ItemUpdateRequest(name="Olive oil (large)"), account, session)
+
+    assert result.name == "Olive oil (large)"
+    assert result.note == "For salad"
+
+
+def test_ac014_update_item_can_clear_the_note(session: Session) -> None:
+    account = _make_account(session)
+    item = _make_item(session, account, "Olive oil", "For salad")
+
+    result = update_item(item.id, ItemUpdateRequest(note=None), account, session)
+
+    assert result.note is None
+    assert result.name == "Olive oil"
+
+
+def test_ac014_update_item_rejects_clearing_the_name(session: Session) -> None:
+    account = _make_account(session)
+    item = _make_item(session, account, "Olive oil")
+
+    with pytest.raises(HTTPException) as exc_info:
+        update_item(item.id, ItemUpdateRequest(name=""), account, session)
+
+    assert exc_info.value.status_code == 400
+
+
+def test_ac015_update_item_rejects_another_accounts_item(session: Session) -> None:
+    owner = _make_account(session, "dave@example.com")
+    other = _make_account(session, "erin@example.com")
+    item = _make_item(session, owner, "Sugar")
+
+    with pytest.raises(HTTPException) as exc_info:
+        update_item(item.id, ItemUpdateRequest(name="Sugar (changed)"), other, session)
+
+    assert exc_info.value.status_code == 404
+    assert find_own_item(session, owner, item.id).name == "Sugar"
+
+
+def test_ac014_delete_item_removes_it_from_the_account(session: Session) -> None:
+    account = _make_account(session)
+    item = _make_item(session, account, "Olive oil")
+
+    delete_item(item.id, account, session)
+
+    assert list_account_items(session, account) == []
+
+
+def test_ac015_delete_item_rejects_another_accounts_item(session: Session) -> None:
+    owner = _make_account(session, "dave@example.com")
+    other = _make_account(session, "erin@example.com")
+    item = _make_item(session, owner, "Sugar")
+
+    with pytest.raises(HTTPException) as exc_info:
+        delete_item(item.id, other, session)
+
+    assert exc_info.value.status_code == 404
+    assert find_own_item(session, owner, item.id) is not None
+
+
+def test_ac015_find_own_item_never_matches_another_accounts_item(session: Session) -> None:
+    owner = _make_account(session, "dave@example.com")
+    other = _make_account(session, "erin@example.com")
+    item = _make_item(session, owner, "Sugar")
+
+    assert find_own_item(session, other, item.id) is None
+    assert find_own_item(session, owner, item.id) is not None
+
+
+def test_ac018_create_item_with_name_only_is_saved_and_listed(session: Session) -> None:
+    account = _make_account(session)
+
+    result = create_item(ItemCreateRequest(name="Olive oil"), account, session)
+
+    assert result.name == "Olive oil"
+    assert result.note is None
+    stored = list_account_items(session, account)
+    assert [(item.name, item.note) for item in stored] == [("Olive oil", None)]
+
+
+def test_ac019_create_item_with_name_and_note_saves_both(session: Session) -> None:
+    account = _make_account(session)
+
+    result = create_item(
+        ItemCreateRequest(name="Olive oil", note="Pantry - opened"), account, session
+    )
+
+    assert result.name == "Olive oil"
+    assert result.note == "Pantry - opened"
+    stored = list_account_items(session, account)
+    assert [(item.name, item.note) for item in stored] == [("Olive oil", "Pantry - opened")]
+
+
+def test_ac020_create_item_rejects_an_empty_name(session: Session) -> None:
+    with pytest.raises(ValidationError):
+        ItemCreateRequest(name="")
+
+
+def test_ac020_create_item_rejects_a_whitespace_only_name_and_saves_nothing(
+    session: Session,
+) -> None:
+    account = _make_account(session)
+
+    with pytest.raises(HTTPException) as exc_info:
+        create_item(ItemCreateRequest(name="   ", note="Pantry - opened"), account, session)
+
+    assert exc_info.value.status_code == 400
+    assert list_account_items(session, account) == []

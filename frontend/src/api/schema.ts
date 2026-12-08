@@ -75,6 +75,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/signout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signout
+         * @description Revoke the current session token so it can no longer reach any inventory
+         *     (AC-011, AC-013).
+         */
+        post: operations["signout_auth_signout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/password-reset/request": {
         parameters: {
             query?: never;
@@ -125,8 +146,37 @@ export interface paths {
         /** List Items */
         get: operations["list_items_items_get"];
         put?: never;
-        post?: never;
+        /**
+         * Create Item
+         * @description Add an item to the signed-in account's own inventory (AC-014).
+         */
+        post: operations["create_item_items_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Item
+         * @description Update the name and/or note of one of the signed-in account's own items
+         *     (AC-014, AC-015).
+         */
+        put: operations["update_item_items__item_id__put"];
+        post?: never;
+        /**
+         * Delete Item
+         * @description Delete one of the signed-in account's own items (AC-014, AC-015).
+         */
+        delete: operations["delete_item_items__item_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -189,6 +239,16 @@ export interface components {
             detail?: components["schemas"]["ValidationError"][];
         };
         /**
+         * ItemCreateRequest
+         * @description Body of POST /items (AC-014): add an item to the signed-in account's own inventory.
+         */
+        ItemCreateRequest: {
+            /** Name */
+            name: string;
+            /** Note */
+            note?: string | null;
+        };
+        /**
          * ItemListResponse
          * @description Body of GET /items (AC-016, AC-017): the signed-in account's items, empty when none.
          */
@@ -205,6 +265,19 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * ItemUpdateRequest
+         * @description Body of PUT /items/{id} (AC-014, AC-015): update the owner's item.
+         *
+         *     Both fields are optional so a caller can send only the one it changes. Clearing
+         *     `name` (an empty value) is rejected; clearing `note` is allowed.
+         */
+        ItemUpdateRequest: {
+            /** Name */
+            name?: string | null;
             /** Note */
             note?: string | null;
         };
@@ -278,6 +351,15 @@ export interface components {
             /** Token */
             token: string;
             account: components["schemas"]["AccountRead"];
+        };
+        /**
+         * SignoutResponse
+         * @description Returned by POST /auth/signout once the current session token has been revoked
+         *     (AC-011, AC-012, AC-013).
+         */
+        SignoutResponse: {
+            /** Message */
+            message: string;
         };
         /**
          * SignupRequest
@@ -456,6 +538,35 @@ export interface operations {
             };
         };
     };
+    signout_auth_signout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignoutResponse"];
+                };
+            };
+            /** @description Sign in to view your inventory. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     request_password_reset_auth_password_reset_request_post: {
         parameters: {
             query?: never;
@@ -556,6 +667,157 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_item_items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemRead"];
+                };
+            };
+            /** @description Sign in to view your inventory. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_item_items__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemRead"];
+                };
+            };
+            /** @description Item name cannot be empty. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sign in to view your inventory. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Item not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_item_items__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sign in to view your inventory. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Item not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
