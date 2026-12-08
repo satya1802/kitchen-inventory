@@ -3,6 +3,18 @@
 > Maintained by QuorQ AI SDLC. Text between `sdlc:auto` markers is regenerated; anything outside them is yours and is kept.
 
 <!-- sdlc:auto:start releases -->
+## 3030a1bb277c — 2026-12-08
+
+**Commit:** `3030a1b`
+
+**Delivered:**
+- US-004: Sign out and session security
+- US-005: Keep each account's inventory private
+- US-007: Add a pantry item
+- US-008: Edit a pantry item
+- US-009: Remove a pantry item
+- US-011: Read getting-started usage notes
+
 ## 6077fc68a7cd — 2026-12-08
 
 **Commit:** `6077fc6`
