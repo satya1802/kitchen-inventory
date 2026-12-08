@@ -62,3 +62,17 @@ class SignupResponse(ApiModel):
 
     token: str
     account: AccountRead
+
+
+class SigninRequest(ApiModel):
+    """Body of POST /auth/signin (AC-005, AC-006)."""
+
+    email: EmailStr
+    password: str
+
+
+class SigninResponse(ApiModel):
+    """Returned on a successful sign-in: an opaque session token and the account."""
+
+    token: str
+    account: AccountRead

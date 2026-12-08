@@ -115,6 +115,80 @@ def test_tc021_signup_rejected_for_weak_password(client: TestClient) -> None:
     assert response.status_code == 422, response.text
 
 
+# US-002: sign in to my account (POST /auth/signin).
+
+
+def test_tc001_sign_in_with_correct_credentials_returns_a_usable_session(
+    client: TestClient,
+) -> None:
+    pw = "Str0ngP@ss1"
+    signup = client.post(
+        "/auth/signup",
+        json={"email": "alice@example.com", "password": pw},
+    )
+    assert signup.status_code == 200, signup.text
+
+    signin = client.post(
+        "/auth/signin",
+        json={"email": "alice@example.com", "password": pw},
+    )
+
+    assert signin.status_code == 200, signin.text
+    tok = signin.json()["token"]
+    assert tok
+
+    items = client.get("/items", headers={"Authorization": f"Bearer {tok}"})
+
+    assert items.status_code == 200, items.text
+
+
+def test_tc003_sign_in_with_wrong_password_is_rejected_with_a_generic_message(
+    client: TestClient,
+) -> None:
+    signup = client.post(
+        "/auth/signup",
+        json={"email": "bob@example.com", "password": "CorrectPass1"},
+    )
+    assert signup.status_code == 200, signup.text
+
+    signin = client.post(
+        "/auth/signin",
+        json={"email": "bob@example.com", "password": "WrongPass1!"},
+    )
+
+    assert signin.status_code == 401, signin.text
+    body = signin.json()
+    assert "token" not in body
+    message = body["message"].lower()
+    assert "incorrect" in message or "invalid" in message
+    assert "password" not in message
+    assert "email" not in message
+
+
+def test_tc004_sign_in_with_unregistered_email_gives_the_same_generic_message(
+    client: TestClient,
+) -> None:
+    signup = client.post(
+        "/auth/signup",
+        json={"email": "bob@example.com", "password": "CorrectPass1"},
+    )
+    assert signup.status_code == 200, signup.text
+
+    wrong_password = client.post(
+        "/auth/signin",
+        json={"email": "bob@example.com", "password": "WrongPass1!"},
+    )
+
+    unregistered = client.post(
+        "/auth/signin",
+        json={"email": "ghost@example.com", "password": "WrongPass1!"},
+    )
+
+    assert unregistered.status_code == wrong_password.status_code == 401, unregistered.text
+    assert "token" not in unregistered.json()
+    assert unregistered.json()["message"] == wrong_password.json()["message"]
+
+
 def test_tc024_password_never_returned_in_api_responses(client: TestClient) -> None:
     pw = "Secret123!"
     signup = client.post(

@@ -13,11 +13,18 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth import hash_password
+from app.auth import hash_password, verify_password
 from app.database import get_db
-from app.errors import EMAIL_ALREADY_IN_USE
+from app.errors import EMAIL_ALREADY_IN_USE, INVALID_CREDENTIALS
 from app.models import Account, AccountSession
-from app.schemas import AccountRead, ErrorResponse, SignupRequest, SignupResponse
+from app.schemas import (
+    AccountRead,
+    ErrorResponse,
+    SigninRequest,
+    SigninResponse,
+    SignupRequest,
+    SignupResponse,
+)
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
@@ -72,6 +79,31 @@ def signup(body: SignupRequest, session: Annotated[Session, Depends(get_db)]) ->
     session.commit()
 
     return SignupResponse(
+        token=token.token,
+        account=AccountRead(id=account.id, email=account.email),
+    )
+
+
+@router.post(
+    "/signin",
+    responses={
+        INVALID_CREDENTIALS.status_code: {
+            "model": ErrorResponse,
+            "description": INVALID_CREDENTIALS.message,
+        },
+    },
+)
+def signin(body: SigninRequest, session: Annotated[Session, Depends(get_db)]) -> SigninResponse:
+    """AC-005, AC-006, NFR-004: one generic failure for a wrong email or a wrong password."""
+    email = body.email.strip().lower()
+    account = find_account(session, email)
+    if account is None or not verify_password(body.password, account.password_hash or ""):
+        raise HTTPException(INVALID_CREDENTIALS.status_code, INVALID_CREDENTIALS.message)
+
+    token = create_session(session, account)
+    session.commit()
+
+    return SigninResponse(
         token=token.token,
         account=AccountRead(id=account.id, email=account.email),
     )

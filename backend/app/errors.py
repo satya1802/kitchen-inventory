@@ -23,3 +23,10 @@ EMAIL_ALREADY_IN_USE = ErrorCode(
     status.HTTP_409_CONFLICT,
     "An account with this email address already exists.",
 )
+
+# POST /auth/signin (AC-006, NFR-004): the email or password did not match an account.
+# The message never says which field was wrong.
+INVALID_CREDENTIALS = ErrorCode(
+    status.HTTP_401_UNAUTHORIZED,
+    "The email or password is incorrect.",
+)
