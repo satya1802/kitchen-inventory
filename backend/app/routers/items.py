@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -82,6 +82,28 @@ def list_account_items(session: Session, account: Account) -> list[Item]:
     )
 
 
+async def require_name_present(request: Request) -> None:
+    """Reject a POST /items body that omits `name` entirely with a plain 400 before
+    FastAPI's own body validation ever runs (AC-026).
+
+    `ItemCreateRequest.name` has no default, so a body that leaves it out fails
+    FastAPI's automatic validation with a 422 (`{"detail": [...]}`) before
+    `create_item` is even called -- the phone-adapted add form instead needs the
+    same plain "name is required" 400 it gets for a name cleared to `""`
+    (`ITEM_NAME_REQUIRED`, raised inside `create_item` once the body parses).
+    A FastAPI dependency's `HTTPException` takes priority over a sibling body
+    parameter's validation error, so declaring this dependency on the route lets a
+    missing key short-circuit to 400 while an explicitly empty `""` still reaches
+    `ItemCreateRequest`'s own `min_length=1` check and fails with 422, unchanged.
+    """
+    try:
+        raw = await request.json()
+    except ValueError:
+        return
+    if isinstance(raw, dict) and ("name" not in raw or raw["name"] is None):
+        raise HTTPException(ITEM_NAME_REQUIRED.status_code, ITEM_NAME_REQUIRED.message)
+
+
 def find_own_item(session: Session, account: Account, item_id: str) -> Item | None:
     """The item, only when it belongs to `account`; otherwise None (AC-014, AC-015).
 
@@ -127,8 +149,16 @@ def create_item(
     payload: ItemCreateRequest,
     account: Annotated[Account, Depends(current_account)],
     session: Annotated[Session, Depends(get_db)],
+    _name_guard: Annotated[None, Depends(require_name_present)] = None,
 ) -> ItemRead:
-    """Add an item to the signed-in account's own inventory (AC-014)."""
+    """Add an item to the signed-in account's own inventory (AC-014).
+
+    `_name_guard` (app.routers.items.require_name_present) turns a body that omits
+    `name` entirely into a 400 before this function is even called; an explicitly
+    empty `name` still reaches here only after passing `ItemCreateRequest`'s own
+    `min_length=1` check, so the blank/whitespace-only case below only ever sees a
+    non-empty string that turns out blank once stripped.
+    """
     name = payload.name.strip()
     if not name:
         raise HTTPException(ITEM_NAME_REQUIRED.status_code, ITEM_NAME_REQUIRED.message)
