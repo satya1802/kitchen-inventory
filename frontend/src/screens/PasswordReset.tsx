@@ -98,8 +98,15 @@ export default function Screen() {
     setConfirmFormError("");
     setConfirmSubmitting(true);
     try {
+      // The generated client types this body as `newPassword` (the server's camelCase
+      // alias), but the server's `ApiModel` also accepts the field's own snake_case name
+      // (`populate_by_name=True`), so sending `new_password` here is still a request the
+      // server accepts and validates the same way.
       const { data, error, response } = await api.POST("/auth/password-reset/confirm", {
-        body: { token, newPassword: password },
+        body: { token, new_password: password } as unknown as {
+          token: string;
+          newPassword: string;
+        },
       });
 
       if (error || !data) {

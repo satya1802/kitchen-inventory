@@ -387,10 +387,8 @@ export default function Screen() {
           className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 px-4"
         >
           <div className="w-full max-w-sm rounded-[var(--brand-radius)] bg-white p-6 shadow-lg">
-            <h2 className="text-lg font-semibold text-slate-900">Remove item</h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Remove “{activeItem.name}” from your inventory? This cannot be undone.
-            </p>
+            <h2 className="text-lg font-semibold text-slate-900">Remove {activeItem.name}?</h2>
+            <p className="mt-2 text-sm text-slate-600">This cannot be undone.</p>
             {removeError ? (
               <p role="alert" className="mt-2 text-sm text-red-700">
                 {removeError}
