@@ -412,3 +412,49 @@ def test_tc056_clear_the_note_on_update(client: TestClient) -> None:
     item = _item_by_id(client, tok, item_id)
     assert item["name"] == "Olive oil"
     assert item.get("note") is None
+
+
+# US-009: remove a pantry item (DELETE /items/{id}).
+
+# AC-024: removing and confirming deletes the item so it no longer appears in the list.
+
+
+def test_tc058_delete_an_owned_item_removes_it_from_inventory(client: TestClient) -> None:
+    tok = _signup(client, "maria@example.com")
+    item_id = _add_item_via_api(client, tok, "Olive oil", "Pantry")
+
+    deleted = client.delete(f"/items/{item_id}", headers=_headers(tok))
+    assert deleted.status_code in (200, 204), deleted.text
+
+    listed = client.get("/items", headers=_headers(tok))
+    assert listed.status_code == 200, listed.text
+    items = listed.json()["items"]
+    assert item_id not in [item["id"] for item in items]
+
+
+def test_tc059_deleting_another_accounts_item_is_blocked(client: TestClient) -> None:
+    owner_tok = _signup(client, "owner@example.com")
+    item_id = _add_item_via_api(client, owner_tok, "Flour")
+
+    other_tok = _signup(client, "other@example.com")
+
+    deleted = client.delete(f"/items/{item_id}", headers=_headers(other_tok))
+    assert deleted.status_code in (403, 404), deleted.text
+
+    listed = client.get("/items", headers=_headers(owner_tok))
+    assert listed.status_code == 200, listed.text
+    items = listed.json()["items"]
+    matching = [item for item in items if item["id"] == item_id]
+    assert len(matching) == 1
+    assert matching[0]["name"] == "Flour"
+
+
+def test_tc060_deleting_a_non_existent_item_returns_not_found(client: TestClient) -> None:
+    tok = _signup(client, "maria@example.com")
+
+    deleted = client.delete(f"/items/{uuid4()}", headers=_headers(tok))
+    assert deleted.status_code == 404, deleted.text
+
+    listed = client.get("/items", headers=_headers(tok))
+    assert listed.status_code == 200, listed.text
+    assert listed.json()["items"] == []

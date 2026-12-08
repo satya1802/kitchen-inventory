@@ -8,11 +8,13 @@ import { clearSessionToken, getSessionToken, setSessionToken } from "@/lib/api";
 const get = vi.fn();
 const post = vi.fn();
 const put = vi.fn();
+const del = vi.fn();
 vi.mock("@/api/client", () => ({
   api: {
     GET: (...args: unknown[]) => get(...args),
     POST: (...args: unknown[]) => post(...args),
     PUT: (...args: unknown[]) => put(...args),
+    DELETE: (...args: unknown[]) => del(...args),
   },
 }));
 
@@ -34,6 +36,7 @@ describe("Inventory screen", () => {
     get.mockReset();
     post.mockReset();
     put.mockReset();
+    del.mockReset();
     clearSessionToken();
   });
 
@@ -266,5 +269,91 @@ describe("Inventory screen", () => {
       }),
     );
     expect(screen.queryByTestId("edit-item-modal")).not.toBeInTheDocument();
+  });
+
+  it("[AC-024] removes the item from the list once the removal is confirmed", async () => {
+    const user = userEvent.setup();
+    const itemId = crypto.randomUUID();
+    get.mockResolvedValue({
+      data: { items: [{ id: itemId, name: "Olive oil", note: "Pantry, 500ml bottle" }] },
+      error: undefined,
+      response: { status: 200 },
+    });
+    del.mockResolvedValue({ data: undefined, error: undefined, response: { status: 204 } });
+
+    renderScreen();
+
+    await user.click(await screen.findByText("Olive oil"));
+    await screen.findByTestId("edit-item-modal");
+
+    await user.click(screen.getByTestId("remove-item-btn"));
+    expect(await screen.findByTestId("remove-olive-oil-modal")).toBeInTheDocument();
+
+    await user.click(screen.getByTestId("remove-btn"));
+
+    await waitFor(() =>
+      expect(del).toHaveBeenCalledWith("/items/{item_id}", {
+        params: { path: { item_id: itemId } },
+      }),
+    );
+    await waitFor(() => expect(screen.queryByText("Olive oil")).not.toBeInTheDocument());
+    expect(screen.queryByTestId("remove-olive-oil-modal")).not.toBeInTheDocument();
+    expect(await screen.findByTestId("no-items-yet-add-your-first-item-empty")).toBeInTheDocument();
+  });
+
+  it("[AC-025] keeps the item unchanged in the inventory when removal is cancelled", async () => {
+    const user = userEvent.setup();
+    const itemId = crypto.randomUUID();
+    get.mockResolvedValue({
+      data: { items: [{ id: itemId, name: "Olive oil", note: "Pantry, 500ml bottle" }] },
+      error: undefined,
+      response: { status: 200 },
+    });
+
+    renderScreen();
+
+    await user.click(await screen.findByText("Olive oil"));
+    await screen.findByTestId("edit-item-modal");
+
+    await user.click(screen.getByTestId("remove-item-btn"));
+    expect(await screen.findByTestId("remove-olive-oil-modal")).toBeInTheDocument();
+
+    await user.click(screen.getByTestId("cancel-btn-3"));
+
+    expect(screen.queryByTestId("remove-olive-oil-modal")).not.toBeInTheDocument();
+    expect(await screen.findByTestId("edit-item-modal")).toBeInTheDocument();
+    expect(del).not.toHaveBeenCalled();
+
+    await user.click(screen.getByTestId("cancel-btn-2"));
+    expect(await screen.findByText("Olive oil")).toBeInTheDocument();
+  });
+
+  it("[AC-024] shows a generic error message and keeps the item when removal fails", async () => {
+    const user = userEvent.setup();
+    const itemId = crypto.randomUUID();
+    get.mockResolvedValue({
+      data: { items: [{ id: itemId, name: "Olive oil", note: "Pantry, 500ml bottle" }] },
+      error: undefined,
+      response: { status: 200 },
+    });
+    del.mockResolvedValue({
+      data: undefined,
+      error: { message: "boom" },
+      response: { status: 500 },
+    });
+
+    renderScreen();
+
+    await user.click(await screen.findByText("Olive oil"));
+    await screen.findByTestId("edit-item-modal");
+    await user.click(screen.getByTestId("remove-item-btn"));
+    await screen.findByTestId("remove-olive-oil-modal");
+
+    await user.click(screen.getByTestId("remove-btn"));
+
+    expect(
+      await screen.findByText("Something went wrong on our end. Try again in a moment."),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("remove-olive-oil-modal")).toBeInTheDocument();
   });
 });

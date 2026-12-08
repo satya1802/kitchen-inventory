@@ -50,6 +50,9 @@ export default function Screen() {
   const [editError, setEditError] = React.useState("");
   const [editSaving, setEditSaving] = React.useState(false);
 
+  const [removeError, setRemoveError] = React.useState("");
+  const [removeSaving, setRemoveSaving] = React.useState(false);
+
   const load = React.useCallback(async () => {
     setStatus("loading");
     const { data, error, response } = await api.GET("/items");
@@ -155,16 +158,37 @@ export default function Screen() {
   }
 
   function openRemoveConfirm() {
+    setRemoveError("");
     setModal("remove");
   }
 
   function cancelRemove() {
+    // AC-025: cancelling instead of confirming leaves the item unchanged; go back
+    // to the edit modal without calling the API.
+    setRemoveError("");
     setModal("edit");
   }
 
-  function confirmRemove() {
+  async function confirmRemove() {
     if (!activeItem) return;
     const id = activeItem.id;
+    setRemoveError("");
+    setRemoveSaving(true);
+    // AC-024: confirming deletes the item from the account's inventory through
+    // DELETE /items/{id}; it is then removed from the list and no longer appears.
+    const { error, response } = await api.DELETE("/items/{item_id}", {
+      params: { path: { item_id: id } },
+    });
+    setRemoveSaving(false);
+    if (error) {
+      if (response.status === 401) {
+        clearSessionToken();
+        routerNavigate("/sign-in?reason=session-ended", { replace: true });
+        return;
+      }
+      setRemoveError(GENERIC_ERROR_MESSAGE);
+      return;
+    }
     setItems((previous) => previous.filter((item) => item.id !== id));
     closeModal();
   }
@@ -363,6 +387,11 @@ export default function Screen() {
             <p className="mt-2 text-sm text-slate-600">
               Remove “{activeItem.name}” from your inventory? This cannot be undone.
             </p>
+            {removeError ? (
+              <p role="alert" className="mt-2 text-sm text-red-700">
+                {removeError}
+              </p>
+            ) : null}
             <div className="mt-4 flex justify-end gap-2">
               <Button
                 type="button"
@@ -376,7 +405,8 @@ export default function Screen() {
                 type="button"
                 variant="danger"
                 data-testid="remove-btn"
-                onClick={confirmRemove}
+                disabled={removeSaving}
+                onClick={() => void confirmRemove()}
               >
                 Remove
               </Button>
