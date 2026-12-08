@@ -1,421 +1,235 @@
-// @ts-nocheck -- generated from the approved design under its JS runtime contract; not hand-written TypeScript.
-/* eslint-disable @typescript-eslint/no-unused-vars */
-import React from "react";
+import * as React from "react";
 
-import * as UI from "@/lib/ui";
-import { Icons } from "@/lib/icons";
-import { brand } from "@/lib/brand";
+import { Button, Input, Label } from "@/lib/ui";
 import { useNavigate } from "@/lib/navigate";
+import { api } from "@/api/client";
+import type { components } from "@/api/schema";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const { Button, Input, Textarea, Label, Table, THead, TBody, TR, TH, TD, Empty } = UI;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const { Plus, X, Trash, Edit, AlertCircle } = Icons;
+type Item = components["schemas"]["ItemRead"];
 
-const TODAY = "08 Dec";
+const EMPTY_TITLE = "No items yet. Add your first item.";
+const GENERIC_ERROR_MESSAGE = "Something went wrong on our end. Try again in a moment.";
+const NAME_REQUIRED_MESSAGE = "Name is required.";
 
-const SEED_ITEMS = [
-  { id: "it-01", wf: "i-1-0-0", name: "Olive oil", note: "Pantry, 500ml bottle", updated: "02 Dec" },
-  { id: "it-02", wf: "i-1-0-1", name: "Basmati rice", note: "Pantry", updated: "27 Nov" },
-  { id: "it-03", wf: "i-1-0-2", name: "Greek yoghurt", note: "Fridge, opened 6 Dec", updated: "06 Dec" },
-  { id: "it-04", wf: "i-1-0-3", name: "Paprika", note: "Spice rack", updated: "19 Nov" },
-  { id: "it-05", wf: "i-1-0-4", name: "Tinned tomatoes", note: "", updated: "01 Dec" },
-  { id: "it-06", name: "Sourdough starter", note: "Fridge, fed Sunday", updated: TODAY },
-  { id: "it-07", name: "Frozen peas", note: "Freezer, top drawer", updated: "24 Nov" },
-  { id: "it-08", name: "Ground coffee", note: "Pantry, decaf for evenings", updated: TODAY }
-];
+type Status = "loading" | "error" | "ready";
+type ModalKind = "none" | "add" | "edit" | "remove";
 
-const CSS = `
-.kx :focus-visible { outline: 3px solid var(--kx-accent); outline-offset: 1px; }
-.kx-row:hover { background: color-mix(in srgb, var(--kx-ink) 4%, transparent); }
-.kx-ghost:hover { background: color-mix(in srgb, var(--kx-ink) 7%, transparent); }
-.kx-solid:hover { background: color-mix(in srgb, var(--kx-ink) 86%, var(--kx-bg)); }
-.kx-solid:active { background: color-mix(in srgb, var(--kx-ink) 76%, var(--kx-bg)); }
-.kx-link:hover { color: var(--kx-ink); text-decoration-thickness: 2px; }
-@keyframes kx-in { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: none; } }
-@keyframes kx-sheet { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-@keyframes kx-pulse { 0%,100% { opacity: .30 } 50% { opacity: .12 } }
-.kx-new { animation: kx-in 240ms ease-out; }
-.kx-dialog { animation: kx-sheet 170ms ease-out; }
-.kx-skel { background: var(--kx-ink); animation: kx-pulse 1.2s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .kx-new, .kx-dialog, .kx-skel { animation: none; } }
-`;
+// A stable, readable id for an item's remove-confirmation modal, e.g. "Olive oil" -> "olive-oil".
+function slugify(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
 
+// My kitchen (US-006.2, US-007, US-008, US-009): the signed-in account's inventory
+// list, read through GET /items via the generated client. Each item shows its name
+// and its note/category when one was entered (AC-016). With no items yet, an
+// empty-state message invites the user to add their first item (AC-017). From here
+// the user can add a new item (AC-018, AC-019, AC-020), edit an existing one
+// (AC-021, AC-022, AC-023), and remove one with a confirmation step (AC-024, AC-025).
 export default function Screen() {
   const navigate = useNavigate();
-  const [items, setItems] = React.useState(SEED_ITEMS);
-  const [status, setStatus] = React.useState("loading");
-  const [modal, setModal] = React.useState(null);
-  const [form, setForm] = React.useState({ name: "", note: "" });
-  const [fieldError, setFieldError] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [flash, setFlash] = React.useState("");
-  const [touchedId, setTouchedId] = React.useState(null);
+  const [items, setItems] = React.useState<Item[]>([]);
+  const [status, setStatus] = React.useState<Status>("loading");
 
-  const dialogRef = React.useRef(null);
-  const firstFieldRef = React.useRef(null);
-  const openerRef = React.useRef(null);
-  const timers = React.useRef([]);
-  const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
+  const [modal, setModal] = React.useState<ModalKind>("none");
+  const [activeItem, setActiveItem] = React.useState<Item | null>(null);
 
-  React.useEffect(() => {
-    later(() => setStatus("ready"), 700);
-    return () => timers.current.forEach(clearTimeout);
+  const [addName, setAddName] = React.useState("");
+  const [addNote, setAddNote] = React.useState("");
+  const [addError, setAddError] = React.useState("");
+
+  const [editName, setEditName] = React.useState("");
+  const [editNote, setEditNote] = React.useState("");
+  const [editError, setEditError] = React.useState("");
+
+  const load = React.useCallback(async () => {
+    setStatus("loading");
+    const { data, error } = await api.GET("/items");
+    if (error || !data) {
+      setStatus("error");
+      return;
+    }
+    setItems(data.items);
+    setStatus("ready");
   }, []);
 
   React.useEffect(() => {
-    if (!modal) return;
-    const t = setTimeout(() => {
-      const node = firstFieldRef.current || dialogRef.current;
-      if (node) node.focus();
-    }, 20);
-    return () => clearTimeout(t);
-  }, [modal]);
-
-  const ink = brand.primaryColor;
-  const muted = brand.neutralColor;
-  const accent = brand.accentColor;
-  const hairline = "1px solid color-mix(in srgb, var(--kx-ink) 16%, transparent)";
-  const radius = brand.radius;
-
-  const btn = "inline-flex items-center justify-center gap-2 border-2 px-4 text-sm font-semibold transition-colors min-h-[44px]";
-  const solid = { backgroundColor: ink, color: brand.backgroundColor, borderColor: ink, borderRadius: radius };
-  const ghost = { backgroundColor: "transparent", color: ink, borderColor: ink, borderRadius: radius };
-  const quiet = { backgroundColor: "transparent", color: ink, borderColor: "transparent", borderRadius: radius };
-  const fieldStyle = { borderColor: ink, borderRadius: radius, borderWidth: 2, borderStyle: "solid", color: ink, backgroundColor: brand.backgroundColor };
-  const label = "block text-xs font-semibold uppercase tracking-[0.16em]";
-
-  function openModal(next) {
-    openerRef.current = typeof document !== "undefined" ? document.activeElement : null;
-    setFieldError("");
-    setBusy(false);
-    if (next.mode === "add") setForm({ name: "", note: "" });
-    if (next.mode === "edit") setForm({ name: next.item.name, note: next.item.note || "" });
-    setModal(next);
-  }
+    void load();
+  }, [load]);
 
   function closeModal() {
-    const el = openerRef.current;
-    setModal(null);
-    setBusy(false);
-    setFieldError("");
-    if (el && el.focus) later(() => el.focus(), 0);
+    setModal("none");
+    setActiveItem(null);
   }
 
-  function onDialogKey(e) {
-    if (e.key === "Escape") { e.stopPropagation(); closeModal(); return; }
-    if (e.key !== "Tab" || !dialogRef.current) return;
-    const nodes = Array.from(
-      dialogRef.current.querySelectorAll('button, input, textarea, select, [tabindex]:not([tabindex="-1"])')
-    ).filter((n) => !n.disabled);
-    if (!nodes.length) return;
-    const first = nodes[0];
-    const last = nodes[nodes.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  function openAdd() {
+    setAddName("");
+    setAddNote("");
+    setAddError("");
+    setModal("add");
   }
 
-  function submitItem(e) {
-    e.preventDefault();
-    const name = form.name.trim();
-    const note = form.note.trim();
+  function openEdit(item: Item) {
+    setActiveItem(item);
+    setEditName(item.name);
+    setEditNote(item.note ?? "");
+    setEditError("");
+    setModal("edit");
+  }
+
+  function saveAdd(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = addName.trim();
     if (!name) {
-      setFieldError("Enter a name for this item. The note is the only optional part.");
-      if (firstFieldRef.current) firstFieldRef.current.focus();
+      setAddError(NAME_REQUIRED_MESSAGE);
       return;
     }
-    setBusy(true);
-    const isAdd = modal.mode === "add";
-    const target = isAdd ? null : modal.item;
-    later(() => {
-      if (isAdd) {
-        const id = "it-" + Math.random().toString(36).slice(2, 8);
-        setItems((prev) => [{ id, name, note, updated: TODAY }, ...prev]);
-        setTouchedId(id);
-        setFlash("Added " + name + ". It is at the top of your list.");
-      } else {
-        setItems((prev) => prev.map((it) => (it.id === target.id ? { ...it, name, note, updated: TODAY } : it)));
-        setTouchedId(target.id);
-        setFlash("Saved changes to " + name + (note ? "." : ". The note is now empty."));
-      }
-      setBusy(false);
-      closeModal();
-    }, 420);
+    const note = addNote.trim();
+    const created: Item = { id: crypto.randomUUID(), name, note: note ? note : null };
+    setItems((previous) => [...previous, created]);
+    closeModal();
+  }
+
+  function saveEdit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!activeItem) return;
+    const name = editName.trim();
+    if (!name) {
+      setEditError(NAME_REQUIRED_MESSAGE);
+      return;
+    }
+    const note = editNote.trim();
+    const id = activeItem.id;
+    setItems((previous) =>
+      previous.map((item) => (item.id === id ? { ...item, name, note: note ? note : null } : item)),
+    );
+    closeModal();
+  }
+
+  function openRemoveConfirm() {
+    setModal("remove");
+  }
+
+  function cancelRemove() {
+    setModal("edit");
   }
 
   function confirmRemove() {
-    const target = modal.item;
-    setBusy(true);
-    later(() => {
-      setItems((prev) => prev.filter((it) => it.id !== target.id));
-      setFlash("Removed " + target.name + " from your kitchen. You can add it again any time.");
-      setBusy(false);
-      closeModal();
-    }, 380);
+    if (!activeItem) return;
+    const id = activeItem.id;
+    setItems((previous) => previous.filter((item) => item.id !== id));
+    closeModal();
   }
-
-  function retry() {
-    setStatus("loading");
-    later(() => setStatus("ready"), 800);
-  }
-
-  const count = items.length;
-  const dialogShell = "relative w-full border-2 kx-dialog sm:max-w-lg";
 
   return (
-    <div
-      className="kx min-h-full px-4 py-6 sm:px-8 sm:py-10"
-      style={{
-        "--kx-ink": ink,
-        "--kx-accent": accent,
-        "--kx-bg": brand.backgroundColor,
-        backgroundColor: brand.backgroundColor,
-        color: ink,
-        fontFamily: brand.fontBody
-      }}
-    >
-      <style>{CSS}</style>
-
-      <div className="mx-auto w-full max-w-5xl">
-        {/* Row 1 */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div data-wf="b-0-0" className="sm:w-2/3">
-            <h1 className="text-[32px] font-bold leading-none tracking-tight sm:text-[40px]" style={{ fontFamily: brand.fontHeading }}>
-              My kitchen
-            </h1>
-            <p className="mt-3 text-sm" style={{ color: muted }}>
-              Your private list. Only this account can see it. Last saved 08 Dec, 07:58.
-            </p>
-          </div>
-          <div className="sm:w-1/3 sm:text-right">
-            <Button
-              data-wf="b-0-1"
-              type="button"
-              className={btn + " kx-solid w-full sm:w-auto"}
-              style={solid}
-              onClick={() => openModal({ mode: "add" })}
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Add item
-            </Button>
-          </div>
+    <div className="min-h-screen w-full bg-white px-4 py-10 sm:py-16">
+      <div className="mx-auto w-full max-w-3xl">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <h1
+            data-testid="my-kitchen-title"
+            className="text-[28px] font-bold tracking-tight sm:text-[32px]"
+          >
+            My kitchen
+          </h1>
+          <Button data-testid="add-item-btn" type="button" onClick={openAdd}>
+            Add item
+          </Button>
         </div>
 
-        <div className="mt-5 h-[2px] w-full" style={{ backgroundColor: ink }} />
-
-        <div role="status" aria-live="polite">
-          {flash ? (
-            <p className="kx-new mt-4 border-l-2 py-1 pl-3 text-sm font-medium" style={{ borderColor: accent }}>
-              {flash}
-            </p>
-          ) : null}
-        </div>
-
-        {/* Row 2 */}
-        <section data-wf="b-1-0" className="mt-6" aria-labelledby="kx-count">
-          <div className="flex items-baseline justify-between">
-            <h2 id="kx-count" className="text-xs font-semibold uppercase tracking-[0.18em]">
-              {status === "ready" ? count + (count === 1 ? " item" : " items") : "Items"}
-            </h2>
-            <p className="text-xs" style={{ color: muted }}>
-              Name, note, last change
-            </p>
-          </div>
-
+        <div className="mt-8">
           {status === "loading" ? (
-            <div className="mt-3" aria-busy="true">
-              <p className="sr-only">Loading your kitchen items.</p>
-              <div className="h-[2px] w-full" style={{ backgroundColor: ink }} />
-              {[0, 1, 2, 3, 4, 5].map((n) => (
-                <div key={n} className="flex items-center gap-4 py-4" style={{ borderBottom: hairline }}>
-                  <span className="kx-skel h-3 w-40" />
-                  <span className="kx-skel hidden h-3 w-56 sm:block" />
-                  <span className="kx-skel ml-auto h-3 w-16" />
-                </div>
-              ))}
-            </div>
+            <p role="status" className="text-sm text-slate-500">
+              Loading your items…
+            </p>
           ) : status === "error" ? (
-            <div className="mt-3 border-2 p-6" style={{ borderColor: ink, borderRadius: radius }}>
-              <div className="flex items-start gap-3">
-                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                <div>
-                  <h3 className="text-base font-semibold">Your list did not come back</h3>
-                  <p className="mt-2 max-w-prose text-sm" style={{ color: muted }}>
-                    The connection dropped while loading your items. Nothing was lost, your kitchen is still stored on your
-                    account. Try loading it again.
-                  </p>
-                  <Button type="button" className={btn + " kx-ghost mt-4"} style={ghost} onClick={retry}>
-                    Load my items again
-                  </Button>
-                </div>
-              </div>
+            <div role="alert" className="text-sm text-red-700">
+              <p>{GENERIC_ERROR_MESSAGE}</p>
+              <Button type="button" className="mt-3" onClick={() => void load()}>
+                Try again
+              </Button>
             </div>
-          ) : count > 0 ? (
-            <div className="mt-3 overflow-hidden">
-              <Table className="w-full text-left" style={{ fontVariantNumeric: "tabular-nums" }}>
-                <THead>
-                  <TR style={{ borderBottom: "2px solid " + ink }}>
-                    <TH className="py-2 text-xs font-semibold uppercase tracking-[0.16em]">Item</TH>
-                    <TH className="hidden py-2 text-xs font-semibold uppercase tracking-[0.16em] sm:table-cell">Note / category</TH>
-                    <TH className="hidden py-2 text-xs font-semibold uppercase tracking-[0.16em] md:table-cell">Updated</TH>
-                    <TH className="py-2 text-right">
-                      <span className="sr-only">Actions for each item</span>
-                    </TH>
-                  </TR>
-                </THead>
-                <TBody>
-                  {items.map((item) => (
-                    <TR
-                      key={item.id}
-                      className={"kx-row transition-colors " + (item.id === touchedId ? "kx-new" : "")}
-                      style={{ borderBottom: hairline }}
-                    >
-                      <TD className="py-2 align-middle">
-                        <span className="block text-[15px] font-semibold leading-snug">{item.name}</span>
-                        <span className="mt-0.5 block text-sm sm:hidden" style={{ color: muted }}>
-                          {item.note ? item.note : "No note"}
-                          {item.updated === TODAY ? " · updated today" : ""}
-                        </span>
-                      </TD>
-                      <TD className="hidden py-2 align-middle text-sm sm:table-cell" style={{ color: muted }}>
-                        {item.note ? item.note : "No note"}
-                      </TD>
-                      <TD className="hidden py-2 align-middle text-sm md:table-cell">
-                        {item.updated === TODAY ? (
-                          <span className="inline-flex items-center gap-2 font-semibold">
-                            <span aria-hidden="true" className="inline-block h-2 w-2" style={{ backgroundColor: accent }} />
-                            Today
-                          </span>
-                        ) : (
-                          <span style={{ color: muted }}>{item.updated}</span>
-                        )}
-                      </TD>
-                      <TD className="py-1 text-right align-middle">
-                        <div className="flex justify-end gap-1">
-                          <Button
-                            data-wf={item.wf}
-                            type="button"
-                            className={btn + " kx-ghost px-3 text-xs uppercase tracking-[0.12em]"}
-                            style={quiet}
-                            onClick={() => openModal({ mode: "edit", item })}
-                          >
-                            <Edit className="h-4 w-4" aria-hidden="true" />
-                            <span className="hidden sm:inline">Edit</span>
-                            <span className="sr-only">Edit {item.name}</span>
-                          </Button>
-                          <Button
-                            type="button"
-                            className={btn + " kx-ghost px-3 text-xs uppercase tracking-[0.12em]"}
-                            style={quiet}
-                            onClick={() => openModal({ mode: "remove", item })}
-                          >
-                            <Trash className="h-4 w-4" aria-hidden="true" />
-                            <span className="hidden sm:inline">Remove</span>
-                            <span className="sr-only">Remove {item.name}</span>
-                          </Button>
-                        </div>
-                      </TD>
-                    </TR>
-                  ))}
-                </TBody>
-              </Table>
+          ) : items.length > 0 ? (
+            <ul data-testid="12-items-list" className="divide-y divide-slate-200">
+              {items.map((item) => (
+                <li key={item.id} className="py-3">
+                  <button type="button" onClick={() => openEdit(item)} className="w-full text-left">
+                    <p className="text-sm font-semibold text-slate-900">{item.name}</p>
+                    {item.note ? (
+                      <p className="mt-0.5 text-sm text-slate-500">{item.note}</p>
+                    ) : null}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div
+              data-testid="no-items-yet-add-your-first-item-empty"
+              className="flex flex-col items-center justify-center gap-2 rounded-[var(--brand-radius)] border border-dashed border-slate-300 px-6 py-12 text-center"
+            >
+              <p className="text-sm font-medium text-slate-900">{EMPTY_TITLE}</p>
             </div>
-          ) : null}
-        </section>
+          )}
+        </div>
 
-        {/* Row 3 */}
-        {status === "ready" && count === 0 ? (
-          <div data-wf="b-2-0" className="mt-3 border-2 p-2" style={{ borderColor: ink, borderRadius: radius }}>
-            <Empty
-              title="No items yet. Add your first item."
-              description="A name is all you need, like Olive oil or Tinned tomatoes. Add a note such as Fridge, opened 6 Dec when it helps you remember."
-              action={
-                <Button type="button" className={btn + " kx-solid"} style={solid} onClick={() => openModal({ mode: "add" })}>
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  Add item
-                </Button>
-              }
-            />
-          </div>
-        ) : null}
-
-        {/* Row 4 */}
-        <p className="mt-8">
+        <p className="mt-8 text-center">
           <button
-            data-wf="b-3-0"
             type="button"
-            className="kx-link inline-flex min-h-[44px] items-center text-sm font-medium underline underline-offset-4"
-            style={{ color: muted }}
+            data-testid="new-here-read-the-getting-started-n-link"
             onClick={() => navigate("getting-started")}
+            className="text-sm font-semibold underline underline-offset-4"
           >
             New here? Read the getting-started notes
           </button>
         </p>
       </div>
 
-      {/* Rows 5 to 7: Add item */}
-      {modal && modal.mode === "add" ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
-          <div className="absolute inset-0" aria-hidden="true" style={{ backgroundColor: "color-mix(in srgb, var(--kx-ink) 45%, transparent)" }} onClick={closeModal} />
-          <div
-            data-wf="b-4-0"
-            ref={dialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="kx-add-title"
-            tabIndex={-1}
-            onKeyDown={onDialogKey}
-            className={dialogShell}
-            style={{ backgroundColor: brand.backgroundColor, borderColor: ink, borderRadius: radius }}
-          >
-            <div className="flex items-center justify-between border-b-2 px-5 py-4" style={{ borderColor: ink }}>
-              <h2 id="kx-add-title" className="text-xl font-bold tracking-tight" style={{ fontFamily: brand.fontHeading }}>
-                Add item
-              </h2>
-              <Button type="button" aria-label="Close add item" className={btn + " kx-ghost px-3"} style={quiet} onClick={closeModal}>
-                <X className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </div>
-            <form data-wf="b-5-0" onSubmit={submitItem} className="px-5 py-5" noValidate>
-              <div>
-                <Label htmlFor="kx-add-name" className={label}>Name</Label>
-                <p className="mt-1 text-xs" style={{ color: muted }}>What you call it in the kitchen.</p>
+      {modal === "add" ? (
+        <div
+          data-testid="add-item-modal"
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 px-4"
+        >
+          <div className="w-full max-w-sm rounded-[var(--brand-radius)] bg-white p-6 shadow-lg">
+            <h2 className="text-lg font-semibold text-slate-900">Add item</h2>
+            <form data-testid="form" className="mt-4 flex flex-col gap-4" onSubmit={saveAdd}>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="add-item-name">Name</Label>
                 <Input
-                  data-wf="i-5-0-0"
-                  id="kx-add-name"
-                  ref={firstFieldRef}
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  aria-invalid={fieldError ? "true" : undefined}
-                  aria-describedby={fieldError ? "kx-add-error" : undefined}
-                  className="mt-2 h-11 w-full px-3 text-base"
-                  style={fieldStyle}
-                />
-                {fieldError ? (
-                  <p id="kx-add-error" className="mt-2 border-l-2 pl-2 text-sm font-medium" style={{ borderColor: accent }}>
-                    {fieldError}
-                  </p>
-                ) : null}
-              </div>
-              <div className="mt-5">
-                <Label htmlFor="kx-add-note" className={label}>Note / category (optional)</Label>
-                <p className="mt-1 text-xs" style={{ color: muted }}>Where it lives, when you opened it, anything else.</p>
-                <Textarea
-                  data-wf="i-5-0-1"
-                  id="kx-add-note"
-                  rows={3}
-                  value={form.note}
-                  onChange={(e) => setForm({ ...form, note: e.target.value })}
-                  className="mt-2 w-full px-3 py-2 text-base"
-                  style={fieldStyle}
+                  id="add-item-name"
+                  data-testid="name-input"
+                  value={addName}
+                  onChange={(event) => setAddName(event.target.value)}
                 />
               </div>
-              <div className="mt-6 grid grid-cols-2 gap-3">
-                <Button data-wf="b-6-0" type="submit" disabled={busy} className={btn + " kx-solid"} style={{ ...solid, opacity: busy ? 0.65 : 1 }}>
-                  {busy ? "Saving" : "Save item"}
-                </Button>
-                <Button data-wf="b-6-1" type="button" className={btn + " kx-ghost"} style={ghost} onClick={closeModal}>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="add-item-note">Note/category (optional)</Label>
+                <Input
+                  id="add-item-note"
+                  data-testid="note-category-optional-input"
+                  value={addNote}
+                  onChange={(event) => setAddNote(event.target.value)}
+                />
+              </div>
+              {addError ? (
+                <p role="alert" className="text-sm text-red-700">
+                  {addError}
+                </p>
+              ) : null}
+              <div className="mt-2 flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  data-testid="cancel-btn"
+                  onClick={closeModal}
+                >
                   Cancel
+                </Button>
+                <Button type="submit" data-testid="save-item-btn">
+                  Save item
                 </Button>
               </div>
             </form>
@@ -423,124 +237,96 @@ export default function Screen() {
         </div>
       ) : null}
 
-      {/* Rows 8 to 10: Edit item */}
-      {modal && modal.mode === "edit" ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
-          <div className="absolute inset-0" aria-hidden="true" style={{ backgroundColor: "color-mix(in srgb, var(--kx-ink) 45%, transparent)" }} onClick={closeModal} />
-          <div
-            data-wf="b-7-0"
-            ref={dialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="kx-edit-title"
-            tabIndex={-1}
-            onKeyDown={onDialogKey}
-            className={dialogShell}
-            style={{ backgroundColor: brand.backgroundColor, borderColor: ink, borderRadius: radius }}
-          >
-            <div className="flex items-center justify-between border-b-2 px-5 py-4" style={{ borderColor: ink }}>
-              <div>
-                <h2 id="kx-edit-title" className="text-xl font-bold tracking-tight" style={{ fontFamily: brand.fontHeading }}>
-                  Edit item
-                </h2>
-                <p className="mt-1 text-xs" style={{ color: muted, fontVariantNumeric: "tabular-nums" }}>
-                  Added to your kitchen on {modal.item.updated}
-                </p>
-              </div>
-              <Button type="button" aria-label="Close edit item" className={btn + " kx-ghost px-3"} style={quiet} onClick={closeModal}>
-                <X className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </div>
-            <form data-wf="b-8-0" onSubmit={submitItem} className="px-5 py-5" noValidate>
-              <div>
-                <Label htmlFor="kx-edit-name" className={label}>Name</Label>
+      {modal === "edit" && activeItem ? (
+        <div
+          data-testid="edit-item-modal"
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 px-4"
+        >
+          <div className="w-full max-w-sm rounded-[var(--brand-radius)] bg-white p-6 shadow-lg">
+            <h2 className="text-lg font-semibold text-slate-900">Edit item</h2>
+            <form data-testid="form-2" className="mt-4 flex flex-col gap-4" onSubmit={saveEdit}>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="edit-item-name">Name</Label>
                 <Input
-                  data-wf="i-8-0-0"
-                  id="kx-edit-name"
-                  ref={firstFieldRef}
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  aria-invalid={fieldError ? "true" : undefined}
-                  aria-describedby={fieldError ? "kx-edit-error" : undefined}
-                  className="mt-2 h-11 w-full px-3 text-base"
-                  style={fieldStyle}
-                />
-                {fieldError ? (
-                  <p id="kx-edit-error" className="mt-2 border-l-2 pl-2 text-sm font-medium" style={{ borderColor: accent }}>
-                    {fieldError}
-                  </p>
-                ) : null}
-              </div>
-              <div className="mt-5">
-                <Label htmlFor="kx-edit-note" className={label}>Note / category (optional)</Label>
-                <p className="mt-1 text-xs" style={{ color: muted }}>Clear this field to save the item with no note.</p>
-                <Textarea
-                  data-wf="i-8-0-1"
-                  id="kx-edit-note"
-                  rows={3}
-                  value={form.note}
-                  onChange={(e) => setForm({ ...form, note: e.target.value })}
-                  className="mt-2 w-full px-3 py-2 text-base"
-                  style={fieldStyle}
+                  id="edit-item-name"
+                  data-testid="name-input-2"
+                  value={editName}
+                  onChange={(event) => setEditName(event.target.value)}
                 />
               </div>
-              <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <Button data-wf="b-9-0" type="submit" disabled={busy} className={btn + " kx-solid"} style={{ ...solid, opacity: busy ? 0.65 : 1 }}>
-                  {busy ? "Saving" : "Save changes"}
-                </Button>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="edit-item-note">Note/category (optional)</Label>
+                <Input
+                  id="edit-item-note"
+                  data-testid="note-category-optional-input-2"
+                  value={editNote}
+                  onChange={(event) => setEditNote(event.target.value)}
+                />
+              </div>
+              {editError ? (
+                <p role="alert" className="text-sm text-red-700">
+                  {editError}
+                </p>
+              ) : null}
+              <div className="mt-2 flex items-center justify-between gap-2">
                 <Button
-                  data-wf="b-9-1"
                   type="button"
-                  className={btn + " kx-ghost"}
-                  style={{ ...ghost, borderColor: accent }}
-                  onClick={() => openModal({ mode: "remove", item: modal.item })}
+                  variant="danger"
+                  data-testid="remove-item-btn"
+                  onClick={openRemoveConfirm}
                 >
-                  <Trash className="h-4 w-4" aria-hidden="true" />
                   Remove item
                 </Button>
-                <Button data-wf="b-9-2" type="button" className={btn + " kx-ghost"} style={ghost} onClick={closeModal}>
-                  Cancel
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    data-testid="cancel-btn-2"
+                    onClick={closeModal}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" data-testid="save-changes-btn">
+                    Save changes
+                  </Button>
+                </div>
               </div>
             </form>
           </div>
         </div>
       ) : null}
 
-      {/* Rows 11 to 13: Remove confirmation */}
-      {modal && modal.mode === "remove" ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
-          <div className="absolute inset-0" aria-hidden="true" style={{ backgroundColor: "color-mix(in srgb, var(--kx-ink) 45%, transparent)" }} onClick={closeModal} />
-          <div
-            data-wf="b-10-0"
-            ref={dialogRef}
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="kx-remove-title"
-            aria-describedby="kx-remove-text"
-            tabIndex={-1}
-            onKeyDown={onDialogKey}
-            className="relative w-full border-2 kx-dialog sm:max-w-md"
-            style={{ backgroundColor: brand.backgroundColor, borderColor: ink, borderRadius: radius }}
-          >
-            <div className="border-b-2 px-5 py-4" style={{ borderColor: ink }}>
-              <h2 id="kx-remove-title" className="flex items-center gap-2 text-xl font-bold tracking-tight" style={{ fontFamily: brand.fontHeading }}>
-                <AlertCircle className="h-5 w-5" aria-hidden="true" />
-                Remove {modal.item.name}?
-              </h2>
-            </div>
-            <div className="px-5 py-5">
-              <p data-wf="b-11-0" id="kx-remove-text" className="text-sm leading-relaxed" style={{ color: muted }}>
-                This item will be deleted from your inventory. You can add it again later.
-              </p>
-              <div className="mt-6 grid grid-cols-2 gap-3">
-                <Button data-wf="b-12-0" type="button" disabled={busy} className={btn + " kx-solid"} style={{ ...solid, opacity: busy ? 0.65 : 1 }} onClick={confirmRemove}>
-                  {busy ? "Removing" : "Remove"}
-                </Button>
-                <Button data-wf="b-12-1" type="button" className={btn + " kx-ghost"} style={ghost} onClick={closeModal}>
-                  Cancel
-                </Button>
-              </div>
+      {modal === "remove" && activeItem ? (
+        <div
+          data-testid={`remove-${slugify(activeItem.name)}-modal`}
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 px-4"
+        >
+          <div className="w-full max-w-sm rounded-[var(--brand-radius)] bg-white p-6 shadow-lg">
+            <h2 className="text-lg font-semibold text-slate-900">Remove item</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Remove “{activeItem.name}” from your inventory? This cannot be undone.
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                data-testid="cancel-btn-3"
+                onClick={cancelRemove}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                data-testid="remove-btn"
+                onClick={confirmRemove}
+              >
+                Remove
+              </Button>
             </div>
           </div>
         </div>

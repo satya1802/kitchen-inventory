@@ -1,194 +1,195 @@
-// @ts-nocheck -- generated from the approved design under its JS runtime contract; not hand-written TypeScript.
-/* eslint-disable @typescript-eslint/no-unused-vars */
-import React from "react";
+import * as React from "react";
+import { useSearchParams } from "react-router-dom";
 
+import { Button, Label } from "@/lib/ui";
 import { Icons } from "@/lib/icons";
-import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
+import { setSessionToken } from "@/lib/api";
+import { api } from "@/api/client";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const { Check, Clock, AlertCircle, CheckCircle } = Icons;
+const { AlertCircle } = Icons;
 
-const PRODUCT = "Kitchen Inventory";
-const mix = (colour, percent) => `color-mix(in srgb, ${colour} ${percent}%, transparent)`;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-const MIN_PASSWORD = 8;
+const INVALID_CREDENTIALS_MESSAGE = "Email or password is incorrect";
+const SESSION_ENDED_MESSAGE = "Your session has ended, please sign in again";
+const GENERIC_ERROR_MESSAGE = "Something went wrong on our end. Try again in a moment.";
 
+type FieldErrors = {
+  email?: string;
+  password?: string;
+};
+
+// Sign in (US-002.2): email + password, validated client-side, then POST /auth/signin
+// through the generated client. A match signs the user in and opens their kitchen
+// inventory (AC-005). A mismatch shows one generic message that never says which field
+// was wrong (AC-006, NFR-004).
 export default function Screen() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const sessionEnded = searchParams.get("reason") === "session-ended";
+
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
-  const [fieldErrors, setFieldErrors] = React.useState({});
+  const [errors, setErrors] = React.useState<FieldErrors>({});
   const [formError, setFormError] = React.useState("");
-  const [status, setStatus] = React.useState("idle"); // idle | checking | done
-  const timer = React.useRef(null);
-  const emailRef = React.useRef(null);
-  const passwordRef = React.useRef(null);
+  const [submitting, setSubmitting] = React.useState(false);
 
-  React.useEffect(() => () => clearTimeout(timer.current), []);
+  const emailRef = React.useRef<HTMLInputElement | null>(null);
+  const passwordRef = React.useRef<HTMLInputElement | null>(null);
 
-  const rule = `2px solid ${brand.primaryColor}`;
-  const field = { border: rule, borderRadius: brand.radius, height: 44 };
-  const busy = status === "checking";
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (busy) return;
-    const next = {};
-    const trimmed = email.trim();
-    if (!trimmed) next.email = "Enter the email address for your account.";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) next.email = "That does not look like an email address. Check for a typo.";
-    if (!password) next.password = "Enter your password.";
-    setFieldErrors(next);
-    setFormError("");
-    if (next.email) { emailRef.current && emailRef.current.focus(); return; }
-    if (next.password) { passwordRef.current && passwordRef.current.focus(); return; }
-
-    setStatus("checking");
-    timer.current = setTimeout(() => {
-      if (password.length < MIN_PASSWORD) {
-        setStatus("idle");
-        setFormError("That email and password do not match an account. Check both and try again.");
-      } else {
-        setStatus("done");
-        navigate("inventory");
-      }
-    }, 650);
+  const validate = (): FieldErrors => {
+    const next: FieldErrors = {};
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !EMAIL_RE.test(trimmedEmail)) next.email = "Enter a valid email address";
+    if (!password) next.password = "Enter your password";
+    return next;
   };
 
-  return (
-    <div className="flex min-h-screen flex-col bg-white" style={{ color: brand.primaryColor, fontFamily: brand.fontBody, backgroundColor: brand.backgroundColor }}>
-      <style>{`
-        .kx-focus:focus-visible { outline: 2px solid ${brand.accentColor}; outline-offset: 2px; }
-        .kx-primary { transition: opacity 140ms ease, transform 140ms ease; }
-        .kx-primary:hover:not(:disabled) { opacity: .88; }
-        .kx-primary:active:not(:disabled) { transform: translateY(1px); }
-        .kx-primary:disabled { opacity: .55; cursor: not-allowed; }
-        .kx-link { transition: background-color 140ms ease; }
-        .kx-link:hover { background-color: ${mix(brand.primaryColor, 7)}; }
-        .kx-notice { animation: kx-in 180ms ease-out both; }
-        @keyframes kx-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-        @media (prefers-reduced-motion: reduce) {
-          .kx-notice { animation: none; }
-          .kx-primary, .kx-link { transition: none; }
-          .kx-primary:active:not(:disabled) { transform: none; }
+  const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (submitting) return;
+
+    const next = validate();
+    if (Object.keys(next).length) {
+      setErrors(next);
+      setFormError("");
+      if (next.email) emailRef.current?.focus();
+      else if (next.password) passwordRef.current?.focus();
+      return;
+    }
+
+    setErrors({});
+    setFormError("");
+    setSubmitting(true);
+    try {
+      const { data, error, response } = await api.POST("/auth/signin", {
+        body: { email: email.trim(), password },
+      });
+
+      if (error || !data) {
+        if (response.status === 401) {
+          setFormError(INVALID_CREDENTIALS_MESSAGE);
+        } else {
+          setFormError(GENERIC_ERROR_MESSAGE);
         }
-      `}</style>
+        return;
+      }
 
-      <header className="flex items-center justify-between gap-4 px-6 py-5 sm:px-10" style={{ borderBottom: rule }}>
-        <p className="text-lg font-bold tracking-tight" style={{ fontFamily: brand.fontHeading }}>{PRODUCT}</p>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] sm:text-xs">Private to your account</p>
-      </header>
+      setSessionToken(data.token);
+      navigate("inventory");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
-      <div className="flex flex-1 flex-col lg:flex-row">
-        <main className="flex w-full flex-col justify-center px-6 py-10 sm:px-10 sm:py-14 lg:w-[520px] lg:shrink-0" style={{ borderRight: rule }}>
-          <h1 data-wf="b-0-0" className="max-w-[18ch] text-3xl font-bold leading-[1.1] tracking-tight sm:text-4xl" style={{ fontFamily: brand.fontHeading }}>
-            Sign in to Kitchen Inventory
-          </h1>
+  const fieldError = (key: keyof FieldErrors) =>
+    errors[key] ? (
+      <p
+        id={`${key}-error`}
+        role="alert"
+        className="mt-2 flex items-start gap-2 text-[13px] leading-snug text-red-700"
+      >
+        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <span>{errors[key]}</span>
+      </p>
+    ) : null;
 
-          <div data-wf="b-1-0" className="mt-4">
-            <p className="max-w-[46ch] text-sm leading-relaxed" style={{ color: brand.neutralColor }}>
-              Your kitchen inventory is private to your account. Free to use, no payment details ever needed.
-            </p>
-            <p className="mt-3 flex items-start gap-2 px-3 py-2 text-xs leading-relaxed" style={{ border: `1px solid ${mix(brand.primaryColor, 25)}`, borderRadius: brand.radius }}>
-              <Clock aria-hidden className="mt-[1px] h-4 w-4 shrink-0" />
-              <span>Sessions end when you sign out, and after a long spell of not using the app. Signing in again opens the same list.</span>
-            </p>
+  return (
+    <div className="min-h-screen w-full bg-white px-4 py-10 sm:py-16">
+      <div className="mx-auto w-full max-w-[460px]">
+        <h1
+          data-testid="sign-in-to-kitchen-inventory-title"
+          className="text-[28px] font-bold tracking-tight sm:text-[32px]"
+        >
+          Sign in to Kitchen Inventory
+        </h1>
+
+        {sessionEnded ? (
+          <p
+            role="status"
+            className="mt-4 flex items-start gap-2 text-[14px] font-semibold text-slate-700"
+          >
+            <span>{SESSION_ENDED_MESSAGE}</span>
+          </p>
+        ) : null}
+
+        {formError ? (
+          <p
+            role="alert"
+            className="mt-4 flex items-start gap-2 text-[14px] font-semibold text-red-700"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{formError}</span>
+          </p>
+        ) : null}
+
+        <form data-testid="form-1" onSubmit={onSubmit} noValidate className="mt-6">
+          <div>
+            <Label htmlFor="email">Email address</Label>
+            <input
+              data-testid="email-input"
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              inputMode="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              ref={emailRef}
+              aria-invalid={errors.email ? "true" : "false"}
+              aria-describedby={errors.email ? "email-error" : undefined}
+              className="mt-1.5 h-9 w-full rounded-[var(--brand-radius)] border border-slate-300 bg-white px-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
+            />
+            {fieldError("email")}
           </div>
 
-          {status === "done" ? (
-            <p role="status" className="kx-notice mt-8 flex items-center gap-2 px-4 py-3 text-sm font-semibold" style={{ border: rule, borderRadius: brand.radius }}>
-              <CheckCircle aria-hidden className="h-4 w-4" />
-              Signed in. Opening your kitchen inventory.
-            </p>
-          ) : (
-            <form data-wf="b-2-0" noValidate className="mt-8 space-y-5" onSubmit={handleSubmit}>
-              {formError ? (
-                <p role="alert" className="kx-notice flex items-start gap-2 px-3 py-3 text-sm font-semibold" style={{ border: `2px solid ${brand.accentColor}`, borderRadius: brand.radius }}>
-                  <AlertCircle aria-hidden className="mt-[1px] h-4 w-4 shrink-0" style={{ color: brand.accentColor }} />
-                  <span>{formError}</span>
-                </p>
-              ) : null}
-
-              <div className="space-y-2">
-                <label htmlFor="signin-email" className="block text-[11px] font-bold uppercase tracking-[0.16em]">Email</label>
-                <input
-                  data-wf="i-2-0-0"
-                  id="signin-email"
-                  ref={emailRef}
-                  type="email"
-                  autoComplete="email"
-                  inputMode="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  aria-invalid={fieldErrors.email ? "true" : undefined}
-                  aria-describedby={fieldErrors.email ? "signin-email-error" : undefined}
-                  className="kx-focus w-full bg-white px-3 text-sm outline-none"
-                  style={field}
-                />
-                {fieldErrors.email ? (
-                  <p id="signin-email-error" role="alert" className="text-xs font-semibold" style={{ color: brand.accentColor }}>{fieldErrors.email}</p>
-                ) : null}
-              </div>
-
-              <div className="space-y-2">
-                <label htmlFor="signin-password" className="block text-[11px] font-bold uppercase tracking-[0.16em]">Password</label>
-                <input
-                  data-wf="i-2-0-1"
-                  id="signin-password"
-                  ref={passwordRef}
-                  type="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  aria-invalid={fieldErrors.password ? "true" : undefined}
-                  aria-describedby={fieldErrors.password ? "signin-password-error" : "signin-password-hint"}
-                  className="kx-focus w-full bg-white px-3 text-sm outline-none"
-                  style={field}
-                />
-                {fieldErrors.password ? (
-                  <p id="signin-password-error" role="alert" className="text-xs font-semibold" style={{ color: brand.accentColor }}>{fieldErrors.password}</p>
-                ) : (
-                  <p id="signin-password-hint" className="text-xs" style={{ color: brand.neutralColor }}>At least {MIN_PASSWORD} characters, as set when you created the account.</p>
-                )}
-              </div>
-
-              <button
-                data-wf="b-3-0"
-                type="submit"
-                disabled={busy}
-                aria-busy={busy ? "true" : undefined}
-                className="kx-primary kx-focus h-11 w-full text-sm font-bold uppercase tracking-[0.16em] text-white"
-                style={{ backgroundColor: brand.primaryColor, borderRadius: brand.radius }}
-              >
-                {busy ? "Checking your details" : "Sign in"}
-              </button>
-            </form>
-          )}
-
-          <div className="mt-8 grid grid-cols-1 gap-3 pt-5 sm:grid-cols-2" style={{ borderTop: `1px solid ${mix(brand.primaryColor, 18)}` }}>
-            <button
-              data-wf="b-4-0"
-              type="button"
-              onClick={() => navigate("sign-up")}
-              className="kx-link kx-focus flex h-11 items-center justify-start px-2 text-sm font-semibold underline underline-offset-4"
-              style={{ borderRadius: brand.radius }}
-            >
-              Create an account
-            </button>
-            <button
-              data-wf="b-4-1"
-              type="button"
-              onClick={() => navigate("password-reset")}
-              className="kx-link kx-focus flex h-11 items-center justify-start px-2 text-sm font-semibold underline underline-offset-4 sm:justify-end"
-              style={{ borderRadius: brand.radius }}
-            >
-              Forgot your password?
-            </button>
+          <div className="mt-5">
+            <Label htmlFor="password">Password</Label>
+            <input
+              data-testid="password-input"
+              id="password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              ref={passwordRef}
+              aria-invalid={errors.password ? "true" : "false"}
+              aria-describedby={errors.password ? "password-error" : undefined}
+              className="mt-1.5 h-9 w-full rounded-[var(--brand-radius)] border border-slate-300 bg-white px-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
+            />
+            {fieldError("password")}
           </div>
-        </main>
 
-        <div className="hidden flex-1 lg:block" aria-hidden="true" />
+          <Button
+            data-testid="sign-in-btn"
+            type="submit"
+            disabled={submitting}
+            className="mt-7 w-full"
+          >
+            {submitting ? "Signing in..." : "Sign in"}
+          </Button>
+        </form>
+
+        <div className="mt-5 flex flex-col items-center gap-2 text-center text-[14px] text-slate-600 sm:flex-row sm:justify-between">
+          <button
+            type="button"
+            data-testid="create-an-account-link"
+            onClick={() => navigate("sign-up")}
+            className="font-semibold underline underline-offset-4"
+          >
+            Create an account
+          </button>
+          <button
+            type="button"
+            data-testid="forgot-your-password-link"
+            onClick={() => navigate("password-reset")}
+            className="font-semibold underline underline-offset-4"
+          >
+            Forgot your password?
+          </button>
+        </div>
       </div>
     </div>
   );
