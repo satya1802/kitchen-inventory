@@ -116,4 +116,25 @@ describe("SignIn screen", () => {
 
     expect(screen.getByText("Your session has ended, please sign in again")).toBeInTheDocument();
   });
+
+  it("[AC-027] the account links stack on a phone and sit side by side on a larger screen", () => {
+    renderScreen();
+
+    const row = screen.getByTestId("create-an-account-link").parentElement;
+    expect(row?.className).toContain("flex-col");
+    expect(row?.className).toContain("sm:flex-row");
+  });
+
+  it("[AC-031] never asks for payment, billing or subscription details", () => {
+    const { container } = renderScreen();
+
+    expect(screen.queryByText(/payment/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/billing/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/subscri/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/credit card/i)).not.toBeInTheDocument();
+    expect(container.querySelector("[data-testid*='payment']")).toBeNull();
+    expect(container.querySelector("[data-testid*='billing']")).toBeNull();
+    expect(container.querySelector("[data-testid*='subscri']")).toBeNull();
+    expect(container.querySelector("[data-testid*='card']")).toBeNull();
+  });
 });
