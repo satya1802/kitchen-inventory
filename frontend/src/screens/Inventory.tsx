@@ -1,7 +1,9 @@
 import * as React from "react";
+import { useNavigate as useRouterNavigate } from "react-router-dom";
 
 import { Button, Input, Label } from "@/lib/ui";
 import { useNavigate } from "@/lib/navigate";
+import { clearSessionToken } from "@/lib/api";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 
@@ -31,6 +33,7 @@ function slugify(value: string): string {
 // (AC-021, AC-022, AC-023), and remove one with a confirmation step (AC-024, AC-025).
 export default function Screen() {
   const navigate = useNavigate();
+  const routerNavigate = useRouterNavigate();
   const [items, setItems] = React.useState<Item[]>([]);
   const [status, setStatus] = React.useState<Status>("loading");
 
@@ -47,14 +50,22 @@ export default function Screen() {
 
   const load = React.useCallback(async () => {
     setStatus("loading");
-    const { data, error } = await api.GET("/items");
+    const { data, error, response } = await api.GET("/items");
     if (error || !data) {
+      // AC-012, AC-013: a revoked or expired session is treated as signed out and
+      // the user is sent to Sign in with the session-ended message, never shown
+      // whatever inventory data might otherwise have come back.
+      if (response.status === 401) {
+        clearSessionToken();
+        routerNavigate("/sign-in?reason=session-ended", { replace: true });
+        return;
+      }
       setStatus("error");
       return;
     }
     setItems(data.items);
     setStatus("ready");
-  }, []);
+  }, [routerNavigate]);
 
   React.useEffect(() => {
     void load();

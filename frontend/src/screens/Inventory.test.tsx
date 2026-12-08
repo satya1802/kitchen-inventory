@@ -1,6 +1,8 @@
 import { render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { clearSessionToken, getSessionToken, setSessionToken } from "@/lib/api";
 
 const get = vi.fn();
 vi.mock("@/api/client", () => ({
@@ -12,7 +14,10 @@ import Screen from "./Inventory";
 function renderScreen() {
   return render(
     <MemoryRouter initialEntries={["/inventory"]}>
-      <Screen />
+      <Routes>
+        <Route path="/inventory" element={<Screen />} />
+        <Route path="/sign-in" element={<div data-testid="sign-in-stub" />} />
+      </Routes>
     </MemoryRouter>,
   );
 }
@@ -20,6 +25,7 @@ function renderScreen() {
 describe("Inventory screen", () => {
   afterEach(() => {
     get.mockReset();
+    clearSessionToken();
   });
 
   it("[AC-016] shows each item's name and its note/category when one was entered", async () => {
@@ -82,5 +88,19 @@ describe("Inventory screen", () => {
     expect(
       await screen.findByText("Something went wrong on our end. Try again in a moment."),
     ).toBeInTheDocument();
+  });
+
+  it("[AC-012] redirects to Sign in and clears the session once it has expired (401 on load)", async () => {
+    setSessionToken(crypto.randomUUID());
+    get.mockResolvedValue({
+      data: undefined,
+      error: { message: "expired" },
+      response: { status: 401 },
+    });
+
+    renderScreen();
+
+    expect(await screen.findByTestId("sign-in-stub")).toBeInTheDocument();
+    expect(getSessionToken()).toBeNull();
   });
 });

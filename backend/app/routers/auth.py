@@ -4,32 +4,41 @@ Validates the request beyond shape (duplicate email), hashes the password, and c
 the account and its first session (AC-001, AC-002, AC-003, AC-004).
 """
 
+import os
 import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import hash_password, verify_password
 from app.database import get_db
-from app.errors import EMAIL_ALREADY_IN_USE, INVALID_CREDENTIALS
+from app.errors import EMAIL_ALREADY_IN_USE, INVALID_CREDENTIALS, NOT_SIGNED_IN
 from app.models import Account, AccountSession
 from app.schemas import (
     AccountRead,
     ErrorResponse,
     SigninRequest,
     SigninResponse,
+    SignoutResponse,
     SignupRequest,
     SignupResponse,
 )
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
+_bearer = HTTPBearer(auto_error=False)
+
 # How long a session issued at sign-up stays valid before it must be renewed.
 SESSION_LIFETIME = timedelta(days=30)
+
+# AC-012, NFR-002: a session with no activity for longer than this is treated as
+# expired/signed-out, even though it has not reached SESSION_LIFETIME yet.
+SESSION_INACTIVITY_TIMEOUT = timedelta(minutes=int(os.getenv("SESSION_INACTIVITY_MINUTES", "30")))
 
 
 def find_account(session: Session, email: str) -> Account | None:
@@ -57,6 +66,21 @@ def create_session(session: Session, account: Account) -> AccountSession:
     session.add(record)
     session.flush()
     return record
+
+
+def revoke_session(session: Session, token: str) -> bool:
+    """Delete the session row for `token`, if one exists.
+
+    AC-011, AC-013: once revoked the token no longer resolves to an account, so
+    `app.routers.items.current_account` (and any other route gated on it) refuses it.
+    Returns whether a session was found and revoked.
+    """
+    record = session.get(AccountSession, token)
+    if record is None:
+        return False
+    session.delete(record)
+    session.flush()
+    return True
 
 
 @router.post(
@@ -111,3 +135,26 @@ def signin(body: SigninRequest, session: Annotated[Session, Depends(get_db)]) ->
         token=token.token,
         account=AccountRead(id=account.id, email=account.email),
     )
+
+
+@router.post(
+    "/signout",
+    responses={
+        NOT_SIGNED_IN.status_code: {
+            "model": ErrorResponse,
+            "description": NOT_SIGNED_IN.message,
+        },
+    },
+)
+def signout(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    session: Annotated[Session, Depends(get_db)],
+) -> SignoutResponse:
+    """Revoke the current session token so it can no longer reach any inventory
+    (AC-011, AC-013).
+    """
+    token = credentials.credentials if credentials is not None else None
+    if not token or not revoke_session(session, token):
+        raise HTTPException(NOT_SIGNED_IN.status_code, NOT_SIGNED_IN.message)
+    session.commit()
+    return SignoutResponse(message="You have been signed out.")

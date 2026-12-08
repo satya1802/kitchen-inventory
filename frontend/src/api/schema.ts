@@ -75,6 +75,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/signout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signout
+         * @description Revoke the current session token so it can no longer reach any inventory
+         *     (AC-011, AC-013).
+         */
+        post: operations["signout_auth_signout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/password-reset/request": {
         parameters: {
             query?: never;
@@ -280,6 +301,15 @@ export interface components {
             account: components["schemas"]["AccountRead"];
         };
         /**
+         * SignoutResponse
+         * @description Returned by POST /auth/signout once the current session token has been revoked
+         *     (AC-011, AC-012, AC-013).
+         */
+        SignoutResponse: {
+            /** Message */
+            message: string;
+        };
+        /**
          * SignupRequest
          * @description Body of POST /auth/signup (AC-001, AC-002, AC-003).
          */
@@ -452,6 +482,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    signout_auth_signout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignoutResponse"];
+                };
+            };
+            /** @description Sign in to view your inventory. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

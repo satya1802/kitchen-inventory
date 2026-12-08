@@ -78,6 +78,13 @@ class SigninResponse(ApiModel):
     account: AccountRead
 
 
+class SignoutResponse(ApiModel):
+    """Returned by POST /auth/signout once the current session token has been revoked
+    (AC-011, AC-012, AC-013)."""
+
+    message: str
+
+
 class PasswordResetRequest(ApiModel):
     """Body of POST /auth/password-reset/request (AC-007, AC-008)."""
 

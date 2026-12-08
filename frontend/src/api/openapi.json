@@ -176,6 +176,43 @@
         }
       }
     },
+    "/auth/signout": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Signout",
+        "description": "Revoke the current session token so it can no longer reach any inventory\n(AC-011, AC-013).",
+        "operationId": "signout_auth_signout_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignoutResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in to view your inventory.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/auth/password-reset/request": {
       "post": {
         "tags": [
@@ -579,6 +616,20 @@
         ],
         "title": "SigninResponse",
         "description": "Returned on a successful sign-in: an opaque session token and the account."
+      },
+      "SignoutResponse": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "SignoutResponse",
+        "description": "Returned by POST /auth/signout once the current session token has been revoked\n(AC-011, AC-012, AC-013)."
       },
       "SignupRequest": {
         "properties": {

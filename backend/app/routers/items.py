@@ -16,6 +16,7 @@ from app.auth import decode_token
 from app.database import get_db
 from app.errors import NOT_SIGNED_IN
 from app.models import Account, AccountSession, Item
+from app.routers.auth import SESSION_INACTIVITY_TIMEOUT
 from app.schemas import ErrorResponse, ItemListResponse, ItemRead
 
 router = APIRouter(prefix="/items", tags=["Items"])
@@ -27,19 +28,30 @@ def current_account(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     session: Annotated[Session, Depends(get_db)],
 ) -> Account:
-    """The signed-in account behind a valid, unexpired session token (AC-016, AC-017).
+    """The signed-in account behind a valid, unexpired, still-active session token
+    (AC-016, AC-017, AC-012, AC-013).
 
     Add `Depends(current_account)` to any route under /items that needs the caller's
-    own account rather than a value taken from the request body.
+    own account rather than a value taken from the request body. A session revoked by
+    sign-out (app.routers.auth.revoke_session) no longer has a row to find, and one
+    idle longer than SESSION_INACTIVITY_TIMEOUT is treated as signed out even though it
+    has not reached its absolute expires_at yet.
     """
     token = credentials.credentials if credentials is not None else None
     account: Account | None = None
     if token:
+        now = datetime.now(UTC)
         record = session.scalars(
             select(AccountSession).where(AccountSession.token == token)
         ).first()
-        if record is not None and record.expires_at > datetime.now(UTC):
+        if (
+            record is not None
+            and record.expires_at > now
+            and record.last_active_at + SESSION_INACTIVITY_TIMEOUT > now
+        ):
             account = session.get(Account, record.account_id)
+            record.last_active_at = now
+            session.commit()
         if account is None:
             # Not an opaque session token: maybe the test kit's JWT instead
             # (app.auth.ensure_user mirrors an account for every such user).
