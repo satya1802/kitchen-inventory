@@ -89,6 +89,22 @@ describe("Inventory screen", () => {
     expect(screen.getByTestId("new-here-read-the-getting-started-n-link")).toBeInTheDocument();
   });
 
+  it("[AC-030] points a brand-new user with an empty inventory to the getting-started notes", async () => {
+    get.mockResolvedValue({
+      data: { items: [] },
+      error: undefined,
+      response: { status: 200 },
+    });
+    renderScreen();
+
+    expect(await screen.findByTestId("no-items-yet-add-your-first-item-empty")).toHaveTextContent(
+      "No items yet. Add your first item.",
+    );
+    expect(screen.getByTestId("new-here-read-the-getting-started-n-link")).toHaveTextContent(
+      "New here? Read the getting-started notes",
+    );
+  });
+
   it("shows a generic error message when the list fails to load", async () => {
     get.mockResolvedValue({
       data: undefined,
