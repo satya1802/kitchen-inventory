@@ -48,6 +48,7 @@ export default function Screen() {
   const [editName, setEditName] = React.useState("");
   const [editNote, setEditNote] = React.useState("");
   const [editError, setEditError] = React.useState("");
+  const [editSaving, setEditSaving] = React.useState(false);
 
   const load = React.useCallback(async () => {
     setStatus("loading");
@@ -119,19 +120,37 @@ export default function Screen() {
     closeModal();
   }
 
-  function saveEdit(event: React.FormEvent<HTMLFormElement>) {
+  async function saveEdit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!activeItem) return;
     const name = editName.trim();
     if (!name) {
+      // AC-022: clearing the name and saving does not save the change; the user
+      // sees the name-required message and the modal stays open.
       setEditError(NAME_REQUIRED_MESSAGE);
       return;
     }
     const note = editNote.trim();
     const id = activeItem.id;
-    setItems((previous) =>
-      previous.map((item) => (item.id === id ? { ...item, name, note: note ? note : null } : item)),
-    );
+    setEditError("");
+    setEditSaving(true);
+    // AC-021, AC-023: update the name and/or note/category, where an empty note is
+    // saved as no note/category.
+    const { data, error, response } = await api.PUT("/items/{item_id}", {
+      params: { path: { item_id: id } },
+      body: { name, note: note ? note : null },
+    });
+    setEditSaving(false);
+    if (error || !data) {
+      if (response.status === 401) {
+        clearSessionToken();
+        routerNavigate("/sign-in?reason=session-ended", { replace: true });
+        return;
+      }
+      setEditError(GENERIC_ERROR_MESSAGE);
+      return;
+    }
+    setItems((previous) => previous.map((item) => (item.id === id ? data : item)));
     closeModal();
   }
 
@@ -276,7 +295,11 @@ export default function Screen() {
         >
           <div className="w-full max-w-sm rounded-[var(--brand-radius)] bg-white p-6 shadow-lg">
             <h2 className="text-lg font-semibold text-slate-900">Edit item</h2>
-            <form data-testid="form-2" className="mt-4 flex flex-col gap-4" onSubmit={saveEdit}>
+            <form
+              data-testid="form-2"
+              className="mt-4 flex flex-col gap-4"
+              onSubmit={(event) => void saveEdit(event)}
+            >
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="edit-item-name">Name</Label>
                 <Input
@@ -318,7 +341,7 @@ export default function Screen() {
                   >
                     Cancel
                   </Button>
-                  <Button type="submit" data-testid="save-changes-btn">
+                  <Button type="submit" data-testid="save-changes-btn" disabled={editSaving}>
                     Save changes
                   </Button>
                 </div>

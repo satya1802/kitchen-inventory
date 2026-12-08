@@ -308,3 +308,107 @@ def test_tc043_adding_an_item_without_a_name_is_rejected(client: TestClient) -> 
     items = listed.json()["items"]
     assert not any(item.get("note") == "Pantry - opened" for item in items)
     assert not any(item["name"] == "" for item in items)
+
+
+# US-008: edit a pantry item (PUT /items/{id}).
+
+
+def _add_item_via_api(client: TestClient, tok: str, name: str, note: str | None = None) -> str:
+    payload: dict[str, str] = {"name": name}
+    if note is not None:
+        payload["note"] = note
+    created = client.post("/items", json=payload, headers=_headers(tok))
+    assert created.status_code == 201, created.text
+    item_id = created.json()["id"]
+    assert item_id
+    return item_id
+
+
+def _item_by_id(client: TestClient, tok: str, item_id: str) -> dict:
+    listed = client.get("/items", headers=_headers(tok))
+    assert listed.status_code == 200, listed.text
+    matching = [item for item in listed.json()["items"] if item["id"] == item_id]
+    assert len(matching) == 1, listed.text
+    return matching[0]
+
+
+# AC-021: changing an item's name and/or note to valid values and saving stores and shows the update.
+
+
+def test_tc051_update_item_name_and_note_with_valid_values(client: TestClient) -> None:
+    tok = _signup(client, "maria@example.com")
+    item_id = _add_item_via_api(client, tok, "Olive oil", "Cooking oil")
+
+    updated = client.put(
+        f"/items/{item_id}",
+        json={"name": "Extra virgin olive oil", "note": "Pantry staple"},
+        headers=_headers(tok),
+    )
+    assert updated.status_code == 200, updated.text
+    body = updated.json()
+    assert body["name"] == "Extra virgin olive oil"
+    assert body.get("note") == "Pantry staple"
+
+    item = _item_by_id(client, tok, item_id)
+    assert item["name"] == "Extra virgin olive oil"
+    assert item.get("note") == "Pantry staple"
+
+
+def test_tc052_prevent_editing_another_users_item(client: TestClient) -> None:
+    noah_tok = _signup(client, "noah@example.com")
+    item_id = _add_item_via_api(client, noah_tok, "Flour", "Baking")
+
+    maria_tok = _signup(client, "maria@example.com")
+
+    updated = client.put(
+        f"/items/{item_id}",
+        json={"name": "Self-raising flour"},
+        headers=_headers(maria_tok),
+    )
+    assert updated.status_code in (403, 404), updated.text
+
+    item = _item_by_id(client, noah_tok, item_id)
+    assert item["name"] == "Flour"
+    assert item.get("note") == "Baking"
+
+
+# AC-022: clearing the name and saving is rejected and nothing is saved.
+
+
+def test_tc054_reject_clearing_the_name_on_update(client: TestClient) -> None:
+    tok = _signup(client, "maria@example.com")
+    item_id = _add_item_via_api(client, tok, "Olive oil", "Cooking oil")
+
+    updated = client.put(
+        f"/items/{item_id}",
+        json={"name": "", "note": "Cooking oil"},
+        headers=_headers(tok),
+    )
+    assert updated.status_code not in (200, 201), updated.text
+    assert updated.status_code == 422, updated.text
+
+    item = _item_by_id(client, tok, item_id)
+    assert item["name"] == "Olive oil"
+    assert item.get("note") == "Cooking oil"
+
+
+# AC-023: clearing the note/category and saving stores the item with no note.
+
+
+def test_tc056_clear_the_note_on_update(client: TestClient) -> None:
+    tok = _signup(client, "maria@example.com")
+    item_id = _add_item_via_api(client, tok, "Olive oil", "Cooking oil")
+
+    updated = client.put(
+        f"/items/{item_id}",
+        json={"name": "Olive oil", "note": ""},
+        headers=_headers(tok),
+    )
+    assert updated.status_code == 200, updated.text
+    body = updated.json()
+    assert body["name"] == "Olive oil"
+    assert body.get("note") is None
+
+    item = _item_by_id(client, tok, item_id)
+    assert item["name"] == "Olive oil"
+    assert item.get("note") is None

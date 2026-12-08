@@ -7,8 +7,13 @@ import { clearSessionToken, getSessionToken, setSessionToken } from "@/lib/api";
 
 const get = vi.fn();
 const post = vi.fn();
+const put = vi.fn();
 vi.mock("@/api/client", () => ({
-  api: { GET: (...args: unknown[]) => get(...args), POST: (...args: unknown[]) => post(...args) },
+  api: {
+    GET: (...args: unknown[]) => get(...args),
+    POST: (...args: unknown[]) => post(...args),
+    PUT: (...args: unknown[]) => put(...args),
+  },
 }));
 
 import Screen from "./Inventory";
@@ -28,6 +33,7 @@ describe("Inventory screen", () => {
   afterEach(() => {
     get.mockReset();
     post.mockReset();
+    put.mockReset();
     clearSessionToken();
   });
 
@@ -177,5 +183,88 @@ describe("Inventory screen", () => {
     expect(await screen.findByText("A name is required")).toBeInTheDocument();
     expect(post).not.toHaveBeenCalled();
     expect(screen.getByTestId("add-item-modal")).toBeInTheDocument();
+  });
+
+  it("[AC-021] saves the changed name and note/category and shows them in the list", async () => {
+    const user = userEvent.setup();
+    const itemId = crypto.randomUUID();
+    get.mockResolvedValue({
+      data: { items: [{ id: itemId, name: "Olive oil", note: "Pantry, 500ml bottle" }] },
+      error: undefined,
+      response: { status: 200 },
+    });
+    const updated = { id: itemId, name: "Extra virgin olive oil", note: "Fridge door" };
+    put.mockResolvedValue({ data: updated, error: undefined, response: { status: 200 } });
+
+    renderScreen();
+
+    await user.click(await screen.findByText("Olive oil"));
+    expect(await screen.findByTestId("edit-item-modal")).toBeInTheDocument();
+
+    await user.clear(screen.getByTestId("name-input-2"));
+    await user.type(screen.getByTestId("name-input-2"), "Extra virgin olive oil");
+    await user.clear(screen.getByTestId("note-category-optional-input-2"));
+    await user.type(screen.getByTestId("note-category-optional-input-2"), "Fridge door");
+    await user.click(screen.getByTestId("save-changes-btn"));
+
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith("/items/{item_id}", {
+        params: { path: { item_id: itemId } },
+        body: { name: "Extra virgin olive oil", note: "Fridge door" },
+      }),
+    );
+    expect(await screen.findByText("Extra virgin olive oil")).toBeInTheDocument();
+    expect(screen.getByText("Fridge door")).toBeInTheDocument();
+    expect(screen.queryByTestId("edit-item-modal")).not.toBeInTheDocument();
+  });
+
+  it("[AC-022] shows the name-required message and does not save when the name is cleared", async () => {
+    const user = userEvent.setup();
+    const itemId = crypto.randomUUID();
+    get.mockResolvedValue({
+      data: { items: [{ id: itemId, name: "Olive oil", note: "Pantry, 500ml bottle" }] },
+      error: undefined,
+      response: { status: 200 },
+    });
+
+    renderScreen();
+
+    await user.click(await screen.findByText("Olive oil"));
+    await screen.findByTestId("edit-item-modal");
+
+    await user.clear(screen.getByTestId("name-input-2"));
+    await user.click(screen.getByTestId("save-changes-btn"));
+
+    expect(await screen.findByText("A name is required")).toBeInTheDocument();
+    expect(put).not.toHaveBeenCalled();
+    expect(screen.getByTestId("edit-item-modal")).toBeInTheDocument();
+  });
+
+  it("[AC-023] saves the item with no note/category when the note is cleared", async () => {
+    const user = userEvent.setup();
+    const itemId = crypto.randomUUID();
+    get.mockResolvedValue({
+      data: { items: [{ id: itemId, name: "Olive oil", note: "Pantry, 500ml bottle" }] },
+      error: undefined,
+      response: { status: 200 },
+    });
+    const updated = { id: itemId, name: "Olive oil", note: null };
+    put.mockResolvedValue({ data: updated, error: undefined, response: { status: 200 } });
+
+    renderScreen();
+
+    await user.click(await screen.findByText("Olive oil"));
+    await screen.findByTestId("edit-item-modal");
+
+    await user.clear(screen.getByTestId("note-category-optional-input-2"));
+    await user.click(screen.getByTestId("save-changes-btn"));
+
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith("/items/{item_id}", {
+        params: { path: { item_id: itemId } },
+        body: { name: "Olive oil", note: null },
+      }),
+    );
+    expect(screen.queryByTestId("edit-item-modal")).not.toBeInTheDocument();
   });
 });
