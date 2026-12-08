@@ -30,3 +30,10 @@ INVALID_CREDENTIALS = ErrorCode(
     status.HTTP_401_UNAUTHORIZED,
     "The email or password is incorrect.",
 )
+
+# POST /auth/password-reset/confirm (AC-010, NFR-003): the token is missing, already used,
+# or expired, so it can no longer set a new password.
+INVALID_OR_EXPIRED_RESET_TOKEN = ErrorCode(
+    status.HTTP_400_BAD_REQUEST,
+    "This reset link has expired or already been used. Please request a new one.",
+)

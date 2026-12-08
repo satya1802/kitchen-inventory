@@ -76,3 +76,28 @@ class SigninResponse(ApiModel):
 
     token: str
     account: AccountRead
+
+
+class PasswordResetRequest(ApiModel):
+    """Body of POST /auth/password-reset/request (AC-007, AC-008)."""
+
+    email: EmailStr
+
+
+class PasswordResetRequestResponse(ApiModel):
+    """The same generic confirmation whether or not the email is registered (NFR-004)."""
+
+    message: str
+
+
+class PasswordResetConfirmRequest(ApiModel):
+    """Body of POST /auth/password-reset/confirm (AC-009, AC-010)."""
+
+    token: str
+    new_password: str = Field(min_length=PASSWORD_MIN_LENGTH)
+
+
+class PasswordResetConfirmResponse(ApiModel):
+    """Returned once the password has been updated with a valid, unexpired, unused token."""
+
+    message: str
