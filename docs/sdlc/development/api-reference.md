@@ -7,7 +7,17 @@ _No routes found._
 <!-- sdlc:auto:end endpoints -->
 
 <!-- sdlc:auto:start drift -->
-_Code matches the designed API._
+**Designed but missing:**
+
+- DELETE /items/{id}
+- GET /items
+- POST /auth/password-reset/confirm
+- POST /auth/password-reset/request
+- POST /auth/signin
+- POST /auth/signout
+- POST /auth/signup
+- POST /items
+- PUT /items/{id}
 <!-- sdlc:auto:end drift -->
 
 <!-- sdlc:auto:start source -->
