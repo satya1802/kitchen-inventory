@@ -101,3 +101,17 @@ class PasswordResetConfirmResponse(ApiModel):
     """Returned once the password has been updated with a valid, unexpired, unused token."""
 
     message: str
+
+
+class ItemRead(ApiModel):
+    """A single kitchen inventory item (US-006): its name and its optional note/category."""
+
+    id: str
+    name: str
+    note: str | None = None
+
+
+class ItemListResponse(ApiModel):
+    """Body of GET /items (AC-016, AC-017): the signed-in account's items, empty when none."""
+
+    items: list[ItemRead]

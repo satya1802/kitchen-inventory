@@ -37,3 +37,10 @@ INVALID_OR_EXPIRED_RESET_TOKEN = ErrorCode(
     status.HTTP_400_BAD_REQUEST,
     "This reset link has expired or already been used. Please request a new one.",
 )
+
+# GET /items (AC-016, AC-017): no valid session token was sent, so the inventory cannot
+# be shown.
+NOT_SIGNED_IN = ErrorCode(
+    status.HTTP_401_UNAUTHORIZED,
+    "Sign in to view your inventory.",
+)
