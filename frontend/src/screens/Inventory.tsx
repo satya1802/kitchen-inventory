@@ -246,12 +246,12 @@ export default function Screen() {
         >
           <div className="w-full max-w-sm rounded-[var(--brand-radius)] bg-white p-6 shadow-lg">
             <h2 className="text-lg font-semibold text-slate-900">Edit item</h2>
-            <form data-testid="form" className="mt-4 flex flex-col gap-4" onSubmit={saveEdit}>
+            <form data-testid="form-2" className="mt-4 flex flex-col gap-4" onSubmit={saveEdit}>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="edit-item-name">Name</Label>
                 <Input
                   id="edit-item-name"
-                  data-testid="name-input"
+                  data-testid="name-input-2"
                   value={editName}
                   onChange={(event) => setEditName(event.target.value)}
                 />
@@ -260,7 +260,7 @@ export default function Screen() {
                 <Label htmlFor="edit-item-note">Note/category (optional)</Label>
                 <Input
                   id="edit-item-note"
-                  data-testid="note-category-optional-input"
+                  data-testid="note-category-optional-input-2"
                   value={editNote}
                   onChange={(event) => setEditNote(event.target.value)}
                 />
@@ -283,7 +283,7 @@ export default function Screen() {
                   <Button
                     type="button"
                     variant="secondary"
-                    data-testid="cancel-btn"
+                    data-testid="cancel-btn-2"
                     onClick={closeModal}
                   >
                     Cancel
@@ -314,7 +314,7 @@ export default function Screen() {
               <Button
                 type="button"
                 variant="secondary"
-                data-testid="cancel-btn"
+                data-testid="cancel-btn-3"
                 onClick={cancelRemove}
               >
                 Cancel

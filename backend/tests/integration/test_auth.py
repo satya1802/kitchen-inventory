@@ -69,7 +69,7 @@ def test_tc015_successful_signup_creates_account_and_empty_inventory(client: Tes
     items = client.get("/items", headers={"Authorization": f"Bearer {body['token']}"})
 
     assert items.status_code == 200, items.text
-    assert items.json() == []
+    assert items.json()["items"] == []
 
 
 def test_tc017_duplicate_email_rejected_on_signup(client: TestClient) -> None:
