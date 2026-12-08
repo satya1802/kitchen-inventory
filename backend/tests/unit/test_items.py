@@ -11,6 +11,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
+from pydantic import ValidationError
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
@@ -245,3 +246,44 @@ def test_ac015_find_own_item_never_matches_another_accounts_item(session: Sessio
 
     assert find_own_item(session, other, item.id) is None
     assert find_own_item(session, owner, item.id) is not None
+
+
+def test_ac018_create_item_with_name_only_is_saved_and_listed(session: Session) -> None:
+    account = _make_account(session)
+
+    result = create_item(ItemCreateRequest(name="Olive oil"), account, session)
+
+    assert result.name == "Olive oil"
+    assert result.note is None
+    stored = list_account_items(session, account)
+    assert [(item.name, item.note) for item in stored] == [("Olive oil", None)]
+
+
+def test_ac019_create_item_with_name_and_note_saves_both(session: Session) -> None:
+    account = _make_account(session)
+
+    result = create_item(
+        ItemCreateRequest(name="Olive oil", note="Pantry - opened"), account, session
+    )
+
+    assert result.name == "Olive oil"
+    assert result.note == "Pantry - opened"
+    stored = list_account_items(session, account)
+    assert [(item.name, item.note) for item in stored] == [("Olive oil", "Pantry - opened")]
+
+
+def test_ac020_create_item_rejects_an_empty_name(session: Session) -> None:
+    with pytest.raises(ValidationError):
+        ItemCreateRequest(name="")
+
+
+def test_ac020_create_item_rejects_a_whitespace_only_name_and_saves_nothing(
+    session: Session,
+) -> None:
+    account = _make_account(session)
+
+    with pytest.raises(HTTPException) as exc_info:
+        create_item(ItemCreateRequest(name="   ", note="Pantry - opened"), account, session)
+
+    assert exc_info.value.status_code == 400
+    assert list_account_items(session, account) == []

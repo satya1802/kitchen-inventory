@@ -11,7 +11,7 @@ type Item = components["schemas"]["ItemRead"];
 
 const EMPTY_TITLE = "No items yet. Add your first item.";
 const GENERIC_ERROR_MESSAGE = "Something went wrong on our end. Try again in a moment.";
-const NAME_REQUIRED_MESSAGE = "Name is required.";
+const NAME_REQUIRED_MESSAGE = "A name is required";
 
 type Status = "loading" | "error" | "ready";
 type ModalKind = "none" | "add" | "edit" | "remove";
@@ -43,6 +43,7 @@ export default function Screen() {
   const [addName, setAddName] = React.useState("");
   const [addNote, setAddNote] = React.useState("");
   const [addError, setAddError] = React.useState("");
+  const [addSaving, setAddSaving] = React.useState(false);
 
   const [editName, setEditName] = React.useState("");
   const [editNote, setEditNote] = React.useState("");
@@ -91,7 +92,7 @@ export default function Screen() {
     setModal("edit");
   }
 
-  function saveAdd(event: React.FormEvent<HTMLFormElement>) {
+  async function saveAdd(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = addName.trim();
     if (!name) {
@@ -99,8 +100,22 @@ export default function Screen() {
       return;
     }
     const note = addNote.trim();
-    const created: Item = { id: crypto.randomUUID(), name, note: note ? note : null };
-    setItems((previous) => [...previous, created]);
+    setAddError("");
+    setAddSaving(true);
+    const { data, error, response } = await api.POST("/items", {
+      body: { name, note: note ? note : null },
+    });
+    setAddSaving(false);
+    if (error || !data) {
+      if (response.status === 401) {
+        clearSessionToken();
+        routerNavigate("/sign-in?reason=session-ended", { replace: true });
+        return;
+      }
+      setAddError(GENERIC_ERROR_MESSAGE);
+      return;
+    }
+    setItems((previous) => [...previous, data]);
     closeModal();
   }
 
@@ -206,7 +221,11 @@ export default function Screen() {
         >
           <div className="w-full max-w-sm rounded-[var(--brand-radius)] bg-white p-6 shadow-lg">
             <h2 className="text-lg font-semibold text-slate-900">Add item</h2>
-            <form data-testid="form" className="mt-4 flex flex-col gap-4" onSubmit={saveAdd}>
+            <form
+              data-testid="form-1"
+              className="mt-4 flex flex-col gap-4"
+              onSubmit={(event) => void saveAdd(event)}
+            >
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="add-item-name">Name</Label>
                 <Input
@@ -239,7 +258,7 @@ export default function Screen() {
                 >
                   Cancel
                 </Button>
-                <Button type="submit" data-testid="save-item-btn">
+                <Button type="submit" data-testid="save-item-btn" disabled={addSaving}>
                   Save item
                 </Button>
               </div>

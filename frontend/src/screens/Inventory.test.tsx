@@ -1,12 +1,14 @@
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { clearSessionToken, getSessionToken, setSessionToken } from "@/lib/api";
 
 const get = vi.fn();
+const post = vi.fn();
 vi.mock("@/api/client", () => ({
-  api: { GET: (...args: unknown[]) => get(...args) },
+  api: { GET: (...args: unknown[]) => get(...args), POST: (...args: unknown[]) => post(...args) },
 }));
 
 import Screen from "./Inventory";
@@ -25,6 +27,7 @@ function renderScreen() {
 describe("Inventory screen", () => {
   afterEach(() => {
     get.mockReset();
+    post.mockReset();
     clearSessionToken();
   });
 
@@ -102,5 +105,77 @@ describe("Inventory screen", () => {
 
     expect(await screen.findByTestId("sign-in-stub")).toBeInTheDocument();
     expect(getSessionToken()).toBeNull();
+  });
+
+  it("[AC-018] saves a new item by name and shows it in the list", async () => {
+    const user = userEvent.setup();
+    get.mockResolvedValue({
+      data: { items: [] },
+      error: undefined,
+      response: { status: 200 },
+    });
+    const created = { id: crypto.randomUUID(), name: "Olive oil", note: null };
+    post.mockResolvedValue({ data: created, error: undefined, response: { status: 201 } });
+
+    renderScreen();
+
+    await screen.findByTestId("no-items-yet-add-your-first-item-empty");
+    await user.click(screen.getByTestId("add-item-btn"));
+    expect(await screen.findByTestId("add-item-modal")).toBeInTheDocument();
+
+    await user.type(screen.getByTestId("name-input"), "Olive oil");
+    await user.click(screen.getByTestId("save-item-btn"));
+
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith("/items", { body: { name: "Olive oil", note: null } }),
+    );
+    expect(await screen.findByText("Olive oil")).toBeInTheDocument();
+    expect(screen.queryByTestId("add-item-modal")).not.toBeInTheDocument();
+  });
+
+  it("[AC-019] saves a new item with its optional note/category and shows both in the list", async () => {
+    const user = userEvent.setup();
+    get.mockResolvedValue({
+      data: { items: [] },
+      error: undefined,
+      response: { status: 200 },
+    });
+    const created = { id: crypto.randomUUID(), name: "Olive oil", note: "Pantry, 500ml bottle" };
+    post.mockResolvedValue({ data: created, error: undefined, response: { status: 201 } });
+
+    renderScreen();
+
+    await screen.findByTestId("no-items-yet-add-your-first-item-empty");
+    await user.click(screen.getByTestId("add-item-btn"));
+    await user.type(screen.getByTestId("name-input"), "Olive oil");
+    await user.type(screen.getByTestId("note-category-optional-input"), "Pantry, 500ml bottle");
+    await user.click(screen.getByTestId("save-item-btn"));
+
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith("/items", {
+        body: { name: "Olive oil", note: "Pantry, 500ml bottle" },
+      }),
+    );
+    expect(await screen.findByText("Olive oil")).toBeInTheDocument();
+    expect(screen.getByText("Pantry, 500ml bottle")).toBeInTheDocument();
+  });
+
+  it("[AC-020] shows the name-required message and does not save when submitted blank", async () => {
+    const user = userEvent.setup();
+    get.mockResolvedValue({
+      data: { items: [] },
+      error: undefined,
+      response: { status: 200 },
+    });
+
+    renderScreen();
+
+    await screen.findByTestId("no-items-yet-add-your-first-item-empty");
+    await user.click(screen.getByTestId("add-item-btn"));
+    await user.click(screen.getByTestId("save-item-btn"));
+
+    expect(await screen.findByText("A name is required")).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+    expect(screen.getByTestId("add-item-modal")).toBeInTheDocument();
   });
 });

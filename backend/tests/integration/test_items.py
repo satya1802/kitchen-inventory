@@ -237,3 +237,74 @@ def test_tc066_account_cannot_read_edit_or_delete_another_accounts_item_by_id(
     items_d = listed_d.json()["items"]
     assert len(items_d) == 1
     assert items_d[0]["name"] == "Sugar"
+
+
+# US-007: add a pantry item (POST /items).
+
+# AC-018: entering an item name and submitting saves it and it appears in the list.
+
+
+def test_tc039_add_item_with_name_only_succeeds(client: TestClient) -> None:
+    tok = _signup(client, "maria@example.com")
+
+    created = client.post(
+        "/items",
+        json={"name": "Olive oil"},
+        headers=_headers(tok),
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["name"] == "Olive oil"
+    assert body.get("note") is None
+
+    listed = client.get("/items", headers=_headers(tok))
+    assert listed.status_code == 200, listed.text
+    items = listed.json()["items"]
+    matching = [item for item in items if item["name"] == "Olive oil"]
+    assert len(matching) == 1
+    assert matching[0].get("note") is None
+
+
+# AC-019: entering a name together with a note/category saves and lists both.
+
+
+def test_tc041_add_item_with_name_and_note_succeeds(client: TestClient) -> None:
+    tok = _signup(client, "maria@example.com")
+
+    created = client.post(
+        "/items",
+        json={"name": "Olive oil", "note": "Pantry - opened"},
+        headers=_headers(tok),
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["name"] == "Olive oil"
+    assert body.get("note") == "Pantry - opened"
+
+    listed = client.get("/items", headers=_headers(tok))
+    assert listed.status_code == 200, listed.text
+    items = listed.json()["items"]
+    matching = [item for item in items if item["name"] == "Olive oil"]
+    assert len(matching) == 1
+    assert matching[0].get("note") == "Pantry - opened"
+
+
+# AC-020: submitting without a name is rejected and nothing is saved.
+
+
+def test_tc043_adding_an_item_without_a_name_is_rejected(client: TestClient) -> None:
+    tok = _signup(client, "maria@example.com")
+
+    created = client.post(
+        "/items",
+        json={"name": "", "note": "Pantry - opened"},
+        headers=_headers(tok),
+    )
+    assert created.status_code not in (200, 201), created.text
+    assert created.status_code == 422, created.text
+
+    listed = client.get("/items", headers=_headers(tok))
+    assert listed.status_code == 200, listed.text
+    items = listed.json()["items"]
+    assert not any(item.get("note") == "Pantry - opened" for item in items)
+    assert not any(item["name"] == "" for item in items)
