@@ -51,3 +51,85 @@ def test_the_seed_makes_its_users_once(db_session: Session) -> None:
 
     assert seed(db_session, settings) == 2
     assert seed(db_session, settings) == 0
+
+
+# US-001: sign up for a personal account (POST /auth/signup).
+
+
+def test_tc015_successful_signup_creates_account_and_empty_inventory(client: TestClient) -> None:
+    signup = client.post(
+        "/auth/signup",
+        json={"email": "carol@example.com", "password": "Secret123!"},
+    )
+
+    assert signup.status_code == 200, signup.text
+    body = signup.json()
+    assert body["token"]
+
+    items = client.get("/items", headers={"Authorization": f"Bearer {body['token']}"})
+
+    assert items.status_code == 200, items.text
+    assert items.json() == []
+
+
+def test_tc017_duplicate_email_rejected_on_signup(client: TestClient) -> None:
+    first = client.post(
+        "/auth/signup",
+        json={"email": "erin@example.com", "password": "Secret123!"},
+    )
+    assert first.status_code == 200, first.text
+
+    second = client.post(
+        "/auth/signup",
+        json={"email": "erin@example.com", "password": "Another1!"},
+    )
+
+    assert second.status_code == 409, second.text
+    assert "already" in second.json()["message"].lower()
+
+
+def test_tc019_signup_rejected_for_malformed_email(client: TestClient) -> None:
+    response = client.post(
+        "/auth/signup",
+        json={"email": "george.example.com", "password": "Secret123!"},
+    )
+
+    assert response.status_code == 422, response.text
+
+
+def test_tc020_signup_rejected_for_missing_email(client: TestClient) -> None:
+    response = client.post(
+        "/auth/signup",
+        json={"email": "", "password": "Secret123!"},
+    )
+
+    assert response.status_code == 422, response.text
+
+
+def test_tc021_signup_rejected_for_weak_password(client: TestClient) -> None:
+    response = client.post(
+        "/auth/signup",
+        json={"email": "helen@example.com", "password": "weak12"},
+    )
+
+    assert response.status_code == 422, response.text
+
+
+def test_tc024_password_never_returned_in_api_responses(client: TestClient) -> None:
+    pw = "Secret123!"
+    signup = client.post(
+        "/auth/signup",
+        json={"email": "karen@example.com", "password": pw},
+    )
+
+    assert signup.status_code == 200, signup.text
+    assert pw not in signup.text
+
+    signin = client.post(
+        "/auth/login",
+        json={"email": "karen@example.com", "password": pw},
+    )
+
+    assert signin.status_code == 200, signin.text
+    assert signin.json()["token"]
+    assert pw not in signin.text

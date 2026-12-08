@@ -1,5 +1,5 @@
 // @ts-nocheck -- generated from the approved design under its JS runtime contract; not hand-written TypeScript.
-/* eslint-disable @typescript-eslint/no-unused-vars */
+
 import React from "react";
 
 import * as UI from "@/lib/ui";
@@ -7,22 +7,33 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { Button, Input, Textarea, Label, Table, THead, TBody, TR, TH, TD, Empty } = UI;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+
 const { Plus, X, Trash, Edit, AlertCircle } = Icons;
 
 const TODAY = "08 Dec";
 
 const SEED_ITEMS = [
-  { id: "it-01", wf: "i-1-0-0", name: "Olive oil", note: "Pantry, 500ml bottle", updated: "02 Dec" },
+  {
+    id: "it-01",
+    wf: "i-1-0-0",
+    name: "Olive oil",
+    note: "Pantry, 500ml bottle",
+    updated: "02 Dec",
+  },
   { id: "it-02", wf: "i-1-0-1", name: "Basmati rice", note: "Pantry", updated: "27 Nov" },
-  { id: "it-03", wf: "i-1-0-2", name: "Greek yoghurt", note: "Fridge, opened 6 Dec", updated: "06 Dec" },
+  {
+    id: "it-03",
+    wf: "i-1-0-2",
+    name: "Greek yoghurt",
+    note: "Fridge, opened 6 Dec",
+    updated: "06 Dec",
+  },
   { id: "it-04", wf: "i-1-0-3", name: "Paprika", note: "Spice rack", updated: "19 Nov" },
   { id: "it-05", wf: "i-1-0-4", name: "Tinned tomatoes", note: "", updated: "01 Dec" },
   { id: "it-06", name: "Sourdough starter", note: "Fridge, fed Sunday", updated: TODAY },
   { id: "it-07", name: "Frozen peas", note: "Freezer, top drawer", updated: "24 Nov" },
-  { id: "it-08", name: "Ground coffee", note: "Pantry, decaf for evenings", updated: TODAY }
+  { id: "it-08", name: "Ground coffee", note: "Pantry, decaf for evenings", updated: TODAY },
 ];
 
 const CSS = `
@@ -78,11 +89,34 @@ export default function Screen() {
   const hairline = "1px solid color-mix(in srgb, var(--kx-ink) 16%, transparent)";
   const radius = brand.radius;
 
-  const btn = "inline-flex items-center justify-center gap-2 border-2 px-4 text-sm font-semibold transition-colors min-h-[44px]";
-  const solid = { backgroundColor: ink, color: brand.backgroundColor, borderColor: ink, borderRadius: radius };
-  const ghost = { backgroundColor: "transparent", color: ink, borderColor: ink, borderRadius: radius };
-  const quiet = { backgroundColor: "transparent", color: ink, borderColor: "transparent", borderRadius: radius };
-  const fieldStyle = { borderColor: ink, borderRadius: radius, borderWidth: 2, borderStyle: "solid", color: ink, backgroundColor: brand.backgroundColor };
+  const btn =
+    "inline-flex items-center justify-center gap-2 border-2 px-4 text-sm font-semibold transition-colors min-h-[44px]";
+  const solid = {
+    backgroundColor: ink,
+    color: brand.backgroundColor,
+    borderColor: ink,
+    borderRadius: radius,
+  };
+  const ghost = {
+    backgroundColor: "transparent",
+    color: ink,
+    borderColor: ink,
+    borderRadius: radius,
+  };
+  const quiet = {
+    backgroundColor: "transparent",
+    color: ink,
+    borderColor: "transparent",
+    borderRadius: radius,
+  };
+  const fieldStyle = {
+    borderColor: ink,
+    borderRadius: radius,
+    borderWidth: 2,
+    borderStyle: "solid",
+    color: ink,
+    backgroundColor: brand.backgroundColor,
+  };
   const label = "block text-xs font-semibold uppercase tracking-[0.16em]";
 
   function openModal(next) {
@@ -103,16 +137,27 @@ export default function Screen() {
   }
 
   function onDialogKey(e) {
-    if (e.key === "Escape") { e.stopPropagation(); closeModal(); return; }
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      closeModal();
+      return;
+    }
     if (e.key !== "Tab" || !dialogRef.current) return;
     const nodes = Array.from(
-      dialogRef.current.querySelectorAll('button, input, textarea, select, [tabindex]:not([tabindex="-1"])')
+      dialogRef.current.querySelectorAll(
+        'button, input, textarea, select, [tabindex]:not([tabindex="-1"])',
+      ),
     ).filter((n) => !n.disabled);
     if (!nodes.length) return;
     const first = nodes[0];
     const last = nodes[nodes.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
   }
 
   function submitItem(e) {
@@ -134,7 +179,9 @@ export default function Screen() {
         setTouchedId(id);
         setFlash("Added " + name + ". It is at the top of your list.");
       } else {
-        setItems((prev) => prev.map((it) => (it.id === target.id ? { ...it, name, note, updated: TODAY } : it)));
+        setItems((prev) =>
+          prev.map((it) => (it.id === target.id ? { ...it, name, note, updated: TODAY } : it)),
+        );
         setTouchedId(target.id);
         setFlash("Saved changes to " + name + (note ? "." : ". The note is now empty."));
       }
@@ -171,7 +218,7 @@ export default function Screen() {
         "--kx-bg": brand.backgroundColor,
         backgroundColor: brand.backgroundColor,
         color: ink,
-        fontFamily: brand.fontBody
+        fontFamily: brand.fontBody,
       }}
     >
       <style>{CSS}</style>
@@ -180,7 +227,10 @@ export default function Screen() {
         {/* Row 1 */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div data-wf="b-0-0" className="sm:w-2/3">
-            <h1 className="text-[32px] font-bold leading-none tracking-tight sm:text-[40px]" style={{ fontFamily: brand.fontHeading }}>
+            <h1
+              className="text-[32px] font-bold leading-none tracking-tight sm:text-[40px]"
+              style={{ fontFamily: brand.fontHeading }}
+            >
               My kitchen
             </h1>
             <p className="mt-3 text-sm" style={{ color: muted }}>
@@ -205,7 +255,10 @@ export default function Screen() {
 
         <div role="status" aria-live="polite">
           {flash ? (
-            <p className="kx-new mt-4 border-l-2 py-1 pl-3 text-sm font-medium" style={{ borderColor: accent }}>
+            <p
+              className="kx-new mt-4 border-l-2 py-1 pl-3 text-sm font-medium"
+              style={{ borderColor: accent }}
+            >
               {flash}
             </p>
           ) : null}
@@ -227,7 +280,11 @@ export default function Screen() {
               <p className="sr-only">Loading your kitchen items.</p>
               <div className="h-[2px] w-full" style={{ backgroundColor: ink }} />
               {[0, 1, 2, 3, 4, 5].map((n) => (
-                <div key={n} className="flex items-center gap-4 py-4" style={{ borderBottom: hairline }}>
+                <div
+                  key={n}
+                  className="flex items-center gap-4 py-4"
+                  style={{ borderBottom: hairline }}
+                >
                   <span className="kx-skel h-3 w-40" />
                   <span className="kx-skel hidden h-3 w-56 sm:block" />
                   <span className="kx-skel ml-auto h-3 w-16" />
@@ -241,10 +298,15 @@ export default function Screen() {
                 <div>
                   <h3 className="text-base font-semibold">Your list did not come back</h3>
                   <p className="mt-2 max-w-prose text-sm" style={{ color: muted }}>
-                    The connection dropped while loading your items. Nothing was lost, your kitchen is still stored on your
-                    account. Try loading it again.
+                    The connection dropped while loading your items. Nothing was lost, your kitchen
+                    is still stored on your account. Try loading it again.
                   </p>
-                  <Button type="button" className={btn + " kx-ghost mt-4"} style={ghost} onClick={retry}>
+                  <Button
+                    type="button"
+                    className={btn + " kx-ghost mt-4"}
+                    style={ghost}
+                    onClick={retry}
+                  >
                     Load my items again
                   </Button>
                 </div>
@@ -256,8 +318,12 @@ export default function Screen() {
                 <THead>
                   <TR style={{ borderBottom: "2px solid " + ink }}>
                     <TH className="py-2 text-xs font-semibold uppercase tracking-[0.16em]">Item</TH>
-                    <TH className="hidden py-2 text-xs font-semibold uppercase tracking-[0.16em] sm:table-cell">Note / category</TH>
-                    <TH className="hidden py-2 text-xs font-semibold uppercase tracking-[0.16em] md:table-cell">Updated</TH>
+                    <TH className="hidden py-2 text-xs font-semibold uppercase tracking-[0.16em] sm:table-cell">
+                      Note / category
+                    </TH>
+                    <TH className="hidden py-2 text-xs font-semibold uppercase tracking-[0.16em] md:table-cell">
+                      Updated
+                    </TH>
                     <TH className="py-2 text-right">
                       <span className="sr-only">Actions for each item</span>
                     </TH>
@@ -267,23 +333,34 @@ export default function Screen() {
                   {items.map((item) => (
                     <TR
                       key={item.id}
-                      className={"kx-row transition-colors " + (item.id === touchedId ? "kx-new" : "")}
+                      className={
+                        "kx-row transition-colors " + (item.id === touchedId ? "kx-new" : "")
+                      }
                       style={{ borderBottom: hairline }}
                     >
                       <TD className="py-2 align-middle">
-                        <span className="block text-[15px] font-semibold leading-snug">{item.name}</span>
+                        <span className="block text-[15px] font-semibold leading-snug">
+                          {item.name}
+                        </span>
                         <span className="mt-0.5 block text-sm sm:hidden" style={{ color: muted }}>
                           {item.note ? item.note : "No note"}
                           {item.updated === TODAY ? " · updated today" : ""}
                         </span>
                       </TD>
-                      <TD className="hidden py-2 align-middle text-sm sm:table-cell" style={{ color: muted }}>
+                      <TD
+                        className="hidden py-2 align-middle text-sm sm:table-cell"
+                        style={{ color: muted }}
+                      >
                         {item.note ? item.note : "No note"}
                       </TD>
                       <TD className="hidden py-2 align-middle text-sm md:table-cell">
                         {item.updated === TODAY ? (
                           <span className="inline-flex items-center gap-2 font-semibold">
-                            <span aria-hidden="true" className="inline-block h-2 w-2" style={{ backgroundColor: accent }} />
+                            <span
+                              aria-hidden="true"
+                              className="inline-block h-2 w-2"
+                              style={{ backgroundColor: accent }}
+                            />
                             Today
                           </span>
                         ) : (
@@ -325,12 +402,21 @@ export default function Screen() {
 
         {/* Row 3 */}
         {status === "ready" && count === 0 ? (
-          <div data-wf="b-2-0" className="mt-3 border-2 p-2" style={{ borderColor: ink, borderRadius: radius }}>
+          <div
+            data-wf="b-2-0"
+            className="mt-3 border-2 p-2"
+            style={{ borderColor: ink, borderRadius: radius }}
+          >
             <Empty
               title="No items yet. Add your first item."
               description="A name is all you need, like Olive oil or Tinned tomatoes. Add a note such as Fridge, opened 6 Dec when it helps you remember."
               action={
-                <Button type="button" className={btn + " kx-solid"} style={solid} onClick={() => openModal({ mode: "add" })}>
+                <Button
+                  type="button"
+                  className={btn + " kx-solid"}
+                  style={solid}
+                  onClick={() => openModal({ mode: "add" })}
+                >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Add item
                 </Button>
@@ -356,7 +442,12 @@ export default function Screen() {
       {/* Rows 5 to 7: Add item */}
       {modal && modal.mode === "add" ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
-          <div className="absolute inset-0" aria-hidden="true" style={{ backgroundColor: "color-mix(in srgb, var(--kx-ink) 45%, transparent)" }} onClick={closeModal} />
+          <div
+            className="absolute inset-0"
+            aria-hidden="true"
+            style={{ backgroundColor: "color-mix(in srgb, var(--kx-ink) 45%, transparent)" }}
+            onClick={closeModal}
+          />
           <div
             data-wf="b-4-0"
             ref={dialogRef}
@@ -366,20 +457,41 @@ export default function Screen() {
             tabIndex={-1}
             onKeyDown={onDialogKey}
             className={dialogShell}
-            style={{ backgroundColor: brand.backgroundColor, borderColor: ink, borderRadius: radius }}
+            style={{
+              backgroundColor: brand.backgroundColor,
+              borderColor: ink,
+              borderRadius: radius,
+            }}
           >
-            <div className="flex items-center justify-between border-b-2 px-5 py-4" style={{ borderColor: ink }}>
-              <h2 id="kx-add-title" className="text-xl font-bold tracking-tight" style={{ fontFamily: brand.fontHeading }}>
+            <div
+              className="flex items-center justify-between border-b-2 px-5 py-4"
+              style={{ borderColor: ink }}
+            >
+              <h2
+                id="kx-add-title"
+                className="text-xl font-bold tracking-tight"
+                style={{ fontFamily: brand.fontHeading }}
+              >
                 Add item
               </h2>
-              <Button type="button" aria-label="Close add item" className={btn + " kx-ghost px-3"} style={quiet} onClick={closeModal}>
+              <Button
+                type="button"
+                aria-label="Close add item"
+                className={btn + " kx-ghost px-3"}
+                style={quiet}
+                onClick={closeModal}
+              >
                 <X className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
             <form data-wf="b-5-0" onSubmit={submitItem} className="px-5 py-5" noValidate>
               <div>
-                <Label htmlFor="kx-add-name" className={label}>Name</Label>
-                <p className="mt-1 text-xs" style={{ color: muted }}>What you call it in the kitchen.</p>
+                <Label htmlFor="kx-add-name" className={label}>
+                  Name
+                </Label>
+                <p className="mt-1 text-xs" style={{ color: muted }}>
+                  What you call it in the kitchen.
+                </p>
                 <Input
                   data-wf="i-5-0-0"
                   id="kx-add-name"
@@ -392,14 +504,22 @@ export default function Screen() {
                   style={fieldStyle}
                 />
                 {fieldError ? (
-                  <p id="kx-add-error" className="mt-2 border-l-2 pl-2 text-sm font-medium" style={{ borderColor: accent }}>
+                  <p
+                    id="kx-add-error"
+                    className="mt-2 border-l-2 pl-2 text-sm font-medium"
+                    style={{ borderColor: accent }}
+                  >
                     {fieldError}
                   </p>
                 ) : null}
               </div>
               <div className="mt-5">
-                <Label htmlFor="kx-add-note" className={label}>Note / category (optional)</Label>
-                <p className="mt-1 text-xs" style={{ color: muted }}>Where it lives, when you opened it, anything else.</p>
+                <Label htmlFor="kx-add-note" className={label}>
+                  Note / category (optional)
+                </Label>
+                <p className="mt-1 text-xs" style={{ color: muted }}>
+                  Where it lives, when you opened it, anything else.
+                </p>
                 <Textarea
                   data-wf="i-5-0-1"
                   id="kx-add-note"
@@ -411,10 +531,22 @@ export default function Screen() {
                 />
               </div>
               <div className="mt-6 grid grid-cols-2 gap-3">
-                <Button data-wf="b-6-0" type="submit" disabled={busy} className={btn + " kx-solid"} style={{ ...solid, opacity: busy ? 0.65 : 1 }}>
+                <Button
+                  data-wf="b-6-0"
+                  type="submit"
+                  disabled={busy}
+                  className={btn + " kx-solid"}
+                  style={{ ...solid, opacity: busy ? 0.65 : 1 }}
+                >
                   {busy ? "Saving" : "Save item"}
                 </Button>
-                <Button data-wf="b-6-1" type="button" className={btn + " kx-ghost"} style={ghost} onClick={closeModal}>
+                <Button
+                  data-wf="b-6-1"
+                  type="button"
+                  className={btn + " kx-ghost"}
+                  style={ghost}
+                  onClick={closeModal}
+                >
                   Cancel
                 </Button>
               </div>
@@ -426,7 +558,12 @@ export default function Screen() {
       {/* Rows 8 to 10: Edit item */}
       {modal && modal.mode === "edit" ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
-          <div className="absolute inset-0" aria-hidden="true" style={{ backgroundColor: "color-mix(in srgb, var(--kx-ink) 45%, transparent)" }} onClick={closeModal} />
+          <div
+            className="absolute inset-0"
+            aria-hidden="true"
+            style={{ backgroundColor: "color-mix(in srgb, var(--kx-ink) 45%, transparent)" }}
+            onClick={closeModal}
+          />
           <div
             data-wf="b-7-0"
             ref={dialogRef}
@@ -436,24 +573,46 @@ export default function Screen() {
             tabIndex={-1}
             onKeyDown={onDialogKey}
             className={dialogShell}
-            style={{ backgroundColor: brand.backgroundColor, borderColor: ink, borderRadius: radius }}
+            style={{
+              backgroundColor: brand.backgroundColor,
+              borderColor: ink,
+              borderRadius: radius,
+            }}
           >
-            <div className="flex items-center justify-between border-b-2 px-5 py-4" style={{ borderColor: ink }}>
+            <div
+              className="flex items-center justify-between border-b-2 px-5 py-4"
+              style={{ borderColor: ink }}
+            >
               <div>
-                <h2 id="kx-edit-title" className="text-xl font-bold tracking-tight" style={{ fontFamily: brand.fontHeading }}>
+                <h2
+                  id="kx-edit-title"
+                  className="text-xl font-bold tracking-tight"
+                  style={{ fontFamily: brand.fontHeading }}
+                >
                   Edit item
                 </h2>
-                <p className="mt-1 text-xs" style={{ color: muted, fontVariantNumeric: "tabular-nums" }}>
+                <p
+                  className="mt-1 text-xs"
+                  style={{ color: muted, fontVariantNumeric: "tabular-nums" }}
+                >
                   Added to your kitchen on {modal.item.updated}
                 </p>
               </div>
-              <Button type="button" aria-label="Close edit item" className={btn + " kx-ghost px-3"} style={quiet} onClick={closeModal}>
+              <Button
+                type="button"
+                aria-label="Close edit item"
+                className={btn + " kx-ghost px-3"}
+                style={quiet}
+                onClick={closeModal}
+              >
                 <X className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
             <form data-wf="b-8-0" onSubmit={submitItem} className="px-5 py-5" noValidate>
               <div>
-                <Label htmlFor="kx-edit-name" className={label}>Name</Label>
+                <Label htmlFor="kx-edit-name" className={label}>
+                  Name
+                </Label>
                 <Input
                   data-wf="i-8-0-0"
                   id="kx-edit-name"
@@ -466,14 +625,22 @@ export default function Screen() {
                   style={fieldStyle}
                 />
                 {fieldError ? (
-                  <p id="kx-edit-error" className="mt-2 border-l-2 pl-2 text-sm font-medium" style={{ borderColor: accent }}>
+                  <p
+                    id="kx-edit-error"
+                    className="mt-2 border-l-2 pl-2 text-sm font-medium"
+                    style={{ borderColor: accent }}
+                  >
                     {fieldError}
                   </p>
                 ) : null}
               </div>
               <div className="mt-5">
-                <Label htmlFor="kx-edit-note" className={label}>Note / category (optional)</Label>
-                <p className="mt-1 text-xs" style={{ color: muted }}>Clear this field to save the item with no note.</p>
+                <Label htmlFor="kx-edit-note" className={label}>
+                  Note / category (optional)
+                </Label>
+                <p className="mt-1 text-xs" style={{ color: muted }}>
+                  Clear this field to save the item with no note.
+                </p>
                 <Textarea
                   data-wf="i-8-0-1"
                   id="kx-edit-note"
@@ -485,7 +652,13 @@ export default function Screen() {
                 />
               </div>
               <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <Button data-wf="b-9-0" type="submit" disabled={busy} className={btn + " kx-solid"} style={{ ...solid, opacity: busy ? 0.65 : 1 }}>
+                <Button
+                  data-wf="b-9-0"
+                  type="submit"
+                  disabled={busy}
+                  className={btn + " kx-solid"}
+                  style={{ ...solid, opacity: busy ? 0.65 : 1 }}
+                >
                   {busy ? "Saving" : "Save changes"}
                 </Button>
                 <Button
@@ -498,7 +671,13 @@ export default function Screen() {
                   <Trash className="h-4 w-4" aria-hidden="true" />
                   Remove item
                 </Button>
-                <Button data-wf="b-9-2" type="button" className={btn + " kx-ghost"} style={ghost} onClick={closeModal}>
+                <Button
+                  data-wf="b-9-2"
+                  type="button"
+                  className={btn + " kx-ghost"}
+                  style={ghost}
+                  onClick={closeModal}
+                >
                   Cancel
                 </Button>
               </div>
@@ -510,7 +689,12 @@ export default function Screen() {
       {/* Rows 11 to 13: Remove confirmation */}
       {modal && modal.mode === "remove" ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
-          <div className="absolute inset-0" aria-hidden="true" style={{ backgroundColor: "color-mix(in srgb, var(--kx-ink) 45%, transparent)" }} onClick={closeModal} />
+          <div
+            className="absolute inset-0"
+            aria-hidden="true"
+            style={{ backgroundColor: "color-mix(in srgb, var(--kx-ink) 45%, transparent)" }}
+            onClick={closeModal}
+          />
           <div
             data-wf="b-10-0"
             ref={dialogRef}
@@ -521,23 +705,49 @@ export default function Screen() {
             tabIndex={-1}
             onKeyDown={onDialogKey}
             className="relative w-full border-2 kx-dialog sm:max-w-md"
-            style={{ backgroundColor: brand.backgroundColor, borderColor: ink, borderRadius: radius }}
+            style={{
+              backgroundColor: brand.backgroundColor,
+              borderColor: ink,
+              borderRadius: radius,
+            }}
           >
             <div className="border-b-2 px-5 py-4" style={{ borderColor: ink }}>
-              <h2 id="kx-remove-title" className="flex items-center gap-2 text-xl font-bold tracking-tight" style={{ fontFamily: brand.fontHeading }}>
+              <h2
+                id="kx-remove-title"
+                className="flex items-center gap-2 text-xl font-bold tracking-tight"
+                style={{ fontFamily: brand.fontHeading }}
+              >
                 <AlertCircle className="h-5 w-5" aria-hidden="true" />
                 Remove {modal.item.name}?
               </h2>
             </div>
             <div className="px-5 py-5">
-              <p data-wf="b-11-0" id="kx-remove-text" className="text-sm leading-relaxed" style={{ color: muted }}>
+              <p
+                data-wf="b-11-0"
+                id="kx-remove-text"
+                className="text-sm leading-relaxed"
+                style={{ color: muted }}
+              >
                 This item will be deleted from your inventory. You can add it again later.
               </p>
               <div className="mt-6 grid grid-cols-2 gap-3">
-                <Button data-wf="b-12-0" type="button" disabled={busy} className={btn + " kx-solid"} style={{ ...solid, opacity: busy ? 0.65 : 1 }} onClick={confirmRemove}>
+                <Button
+                  data-wf="b-12-0"
+                  type="button"
+                  disabled={busy}
+                  className={btn + " kx-solid"}
+                  style={{ ...solid, opacity: busy ? 0.65 : 1 }}
+                  onClick={confirmRemove}
+                >
                   {busy ? "Removing" : "Remove"}
                 </Button>
-                <Button data-wf="b-12-1" type="button" className={btn + " kx-ghost"} style={ghost} onClick={closeModal}>
+                <Button
+                  data-wf="b-12-1"
+                  type="button"
+                  className={btn + " kx-ghost"}
+                  style={ghost}
+                  onClick={closeModal}
+                >
                   Cancel
                 </Button>
               </div>

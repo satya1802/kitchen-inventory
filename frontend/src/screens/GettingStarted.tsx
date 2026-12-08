@@ -1,5 +1,5 @@
 // @ts-nocheck -- generated from the approved design under its JS runtime contract; not hand-written TypeScript.
-/* eslint-disable @typescript-eslint/no-unused-vars */
+
 import React from "react";
 
 import * as UI from "@/lib/ui";
@@ -7,9 +7,8 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { Button } = UI;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+
 const { Plus, Check, Package, Trash, Edit, ArrowRight } = Icons;
 
 const NOTES = [
@@ -102,7 +101,9 @@ export default function Screen() {
           style={{ color: brand.neutralColor, fontVariantNumeric: "tabular-nums" }}
           aria-live="polite"
         >
-          <span>{count} of {NOTES.length} notes read</span>
+          <span>
+            {count} of {NOTES.length} notes read
+          </span>
           <span className="flex gap-[3px]" aria-hidden="true">
             {NOTES.map((n) => (
               <span
@@ -119,7 +120,8 @@ export default function Screen() {
       </header>
 
       <p data-wf="b-1-0" className="mt-6 max-w-[62ch] text-base leading-relaxed sm:text-lg">
-        Kitchen Inventory keeps one private list of what you have in your kitchen. Everything works in your phone browser at the counter.
+        Kitchen Inventory keeps one private list of what you have in your kitchen. Everything works
+        in your phone browser at the counter.
       </p>
 
       <ol
@@ -171,7 +173,10 @@ export default function Screen() {
               <p data-wf={note.textId} className="mt-3 max-w-[46ch] text-[15px] leading-relaxed">
                 {note.body}
               </p>
-              <p className="mt-2 max-w-[46ch] text-[13px] leading-relaxed" style={{ color: brand.neutralColor }}>
+              <p
+                className="mt-2 max-w-[46ch] text-[13px] leading-relaxed"
+                style={{ color: brand.neutralColor }}
+              >
                 {note.hint}
               </p>
             </li>
@@ -184,7 +189,8 @@ export default function Screen() {
         className="mt-8 max-w-[70ch] border-t-2 pt-6 text-[15px] leading-relaxed"
         style={{ borderColor: brand.primaryColor, color: brand.neutralColor }}
       >
-        Your list is private to your account and the app is free to use, so you are never asked for payment details.
+        Your list is private to your account and the app is free to use, so you are never asked for
+        payment details.
       </p>
 
       <div className="mt-6 flex flex-wrap items-center gap-4">

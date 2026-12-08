@@ -6,7 +6,6 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { Check, Clock, AlertCircle, CheckCircle } = Icons;
 
 const PRODUCT = "Kitchen Inventory";
@@ -37,12 +36,19 @@ export default function Screen() {
     const next = {};
     const trimmed = email.trim();
     if (!trimmed) next.email = "Enter the email address for your account.";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) next.email = "That does not look like an email address. Check for a typo.";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed))
+      next.email = "That does not look like an email address. Check for a typo.";
     if (!password) next.password = "Enter your password.";
     setFieldErrors(next);
     setFormError("");
-    if (next.email) { emailRef.current && emailRef.current.focus(); return; }
-    if (next.password) { passwordRef.current && passwordRef.current.focus(); return; }
+    if (next.email) {
+      emailRef.current && emailRef.current.focus();
+      return;
+    }
+    if (next.password) {
+      passwordRef.current && passwordRef.current.focus();
+      return;
+    }
 
     setStatus("checking");
     timer.current = setTimeout(() => {
@@ -57,7 +63,14 @@ export default function Screen() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-white" style={{ color: brand.primaryColor, fontFamily: brand.fontBody, backgroundColor: brand.backgroundColor }}>
+    <div
+      className="flex min-h-screen flex-col bg-white"
+      style={{
+        color: brand.primaryColor,
+        fontFamily: brand.fontBody,
+        backgroundColor: brand.backgroundColor,
+      }}
+    >
       <style>{`
         .kx-focus:focus-visible { outline: 2px solid ${brand.accentColor}; outline-offset: 2px; }
         .kx-primary { transition: opacity 140ms ease, transform 140ms ease; }
@@ -75,43 +88,87 @@ export default function Screen() {
         }
       `}</style>
 
-      <header className="flex items-center justify-between gap-4 px-6 py-5 sm:px-10" style={{ borderBottom: rule }}>
-        <p className="text-lg font-bold tracking-tight" style={{ fontFamily: brand.fontHeading }}>{PRODUCT}</p>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] sm:text-xs">Private to your account</p>
+      <header
+        className="flex items-center justify-between gap-4 px-6 py-5 sm:px-10"
+        style={{ borderBottom: rule }}
+      >
+        <p className="text-lg font-bold tracking-tight" style={{ fontFamily: brand.fontHeading }}>
+          {PRODUCT}
+        </p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] sm:text-xs">
+          Private to your account
+        </p>
       </header>
 
       <div className="flex flex-1 flex-col lg:flex-row">
-        <main className="flex w-full flex-col justify-center px-6 py-10 sm:px-10 sm:py-14 lg:w-[520px] lg:shrink-0" style={{ borderRight: rule }}>
-          <h1 data-wf="b-0-0" className="max-w-[18ch] text-3xl font-bold leading-[1.1] tracking-tight sm:text-4xl" style={{ fontFamily: brand.fontHeading }}>
+        <main
+          className="flex w-full flex-col justify-center px-6 py-10 sm:px-10 sm:py-14 lg:w-[520px] lg:shrink-0"
+          style={{ borderRight: rule }}
+        >
+          <h1
+            data-wf="b-0-0"
+            className="max-w-[18ch] text-3xl font-bold leading-[1.1] tracking-tight sm:text-4xl"
+            style={{ fontFamily: brand.fontHeading }}
+          >
             Sign in to Kitchen Inventory
           </h1>
 
           <div data-wf="b-1-0" className="mt-4">
-            <p className="max-w-[46ch] text-sm leading-relaxed" style={{ color: brand.neutralColor }}>
-              Your kitchen inventory is private to your account. Free to use, no payment details ever needed.
+            <p
+              className="max-w-[46ch] text-sm leading-relaxed"
+              style={{ color: brand.neutralColor }}
+            >
+              Your kitchen inventory is private to your account. Free to use, no payment details
+              ever needed.
             </p>
-            <p className="mt-3 flex items-start gap-2 px-3 py-2 text-xs leading-relaxed" style={{ border: `1px solid ${mix(brand.primaryColor, 25)}`, borderRadius: brand.radius }}>
+            <p
+              className="mt-3 flex items-start gap-2 px-3 py-2 text-xs leading-relaxed"
+              style={{
+                border: `1px solid ${mix(brand.primaryColor, 25)}`,
+                borderRadius: brand.radius,
+              }}
+            >
               <Clock aria-hidden className="mt-[1px] h-4 w-4 shrink-0" />
-              <span>Sessions end when you sign out, and after a long spell of not using the app. Signing in again opens the same list.</span>
+              <span>
+                Sessions end when you sign out, and after a long spell of not using the app. Signing
+                in again opens the same list.
+              </span>
             </p>
           </div>
 
           {status === "done" ? (
-            <p role="status" className="kx-notice mt-8 flex items-center gap-2 px-4 py-3 text-sm font-semibold" style={{ border: rule, borderRadius: brand.radius }}>
+            <p
+              role="status"
+              className="kx-notice mt-8 flex items-center gap-2 px-4 py-3 text-sm font-semibold"
+              style={{ border: rule, borderRadius: brand.radius }}
+            >
               <CheckCircle aria-hidden className="h-4 w-4" />
               Signed in. Opening your kitchen inventory.
             </p>
           ) : (
             <form data-wf="b-2-0" noValidate className="mt-8 space-y-5" onSubmit={handleSubmit}>
               {formError ? (
-                <p role="alert" className="kx-notice flex items-start gap-2 px-3 py-3 text-sm font-semibold" style={{ border: `2px solid ${brand.accentColor}`, borderRadius: brand.radius }}>
-                  <AlertCircle aria-hidden className="mt-[1px] h-4 w-4 shrink-0" style={{ color: brand.accentColor }} />
+                <p
+                  role="alert"
+                  className="kx-notice flex items-start gap-2 px-3 py-3 text-sm font-semibold"
+                  style={{ border: `2px solid ${brand.accentColor}`, borderRadius: brand.radius }}
+                >
+                  <AlertCircle
+                    aria-hidden
+                    className="mt-[1px] h-4 w-4 shrink-0"
+                    style={{ color: brand.accentColor }}
+                  />
                   <span>{formError}</span>
                 </p>
               ) : null}
 
               <div className="space-y-2">
-                <label htmlFor="signin-email" className="block text-[11px] font-bold uppercase tracking-[0.16em]">Email</label>
+                <label
+                  htmlFor="signin-email"
+                  className="block text-[11px] font-bold uppercase tracking-[0.16em]"
+                >
+                  Email
+                </label>
                 <input
                   data-wf="i-2-0-0"
                   id="signin-email"
@@ -127,12 +184,24 @@ export default function Screen() {
                   style={field}
                 />
                 {fieldErrors.email ? (
-                  <p id="signin-email-error" role="alert" className="text-xs font-semibold" style={{ color: brand.accentColor }}>{fieldErrors.email}</p>
+                  <p
+                    id="signin-email-error"
+                    role="alert"
+                    className="text-xs font-semibold"
+                    style={{ color: brand.accentColor }}
+                  >
+                    {fieldErrors.email}
+                  </p>
                 ) : null}
               </div>
 
               <div className="space-y-2">
-                <label htmlFor="signin-password" className="block text-[11px] font-bold uppercase tracking-[0.16em]">Password</label>
+                <label
+                  htmlFor="signin-password"
+                  className="block text-[11px] font-bold uppercase tracking-[0.16em]"
+                >
+                  Password
+                </label>
                 <input
                   data-wf="i-2-0-1"
                   id="signin-password"
@@ -142,14 +211,29 @@ export default function Screen() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   aria-invalid={fieldErrors.password ? "true" : undefined}
-                  aria-describedby={fieldErrors.password ? "signin-password-error" : "signin-password-hint"}
+                  aria-describedby={
+                    fieldErrors.password ? "signin-password-error" : "signin-password-hint"
+                  }
                   className="kx-focus w-full bg-white px-3 text-sm outline-none"
                   style={field}
                 />
                 {fieldErrors.password ? (
-                  <p id="signin-password-error" role="alert" className="text-xs font-semibold" style={{ color: brand.accentColor }}>{fieldErrors.password}</p>
+                  <p
+                    id="signin-password-error"
+                    role="alert"
+                    className="text-xs font-semibold"
+                    style={{ color: brand.accentColor }}
+                  >
+                    {fieldErrors.password}
+                  </p>
                 ) : (
-                  <p id="signin-password-hint" className="text-xs" style={{ color: brand.neutralColor }}>At least {MIN_PASSWORD} characters, as set when you created the account.</p>
+                  <p
+                    id="signin-password-hint"
+                    className="text-xs"
+                    style={{ color: brand.neutralColor }}
+                  >
+                    At least {MIN_PASSWORD} characters, as set when you created the account.
+                  </p>
                 )}
               </div>
 
@@ -166,7 +250,10 @@ export default function Screen() {
             </form>
           )}
 
-          <div className="mt-8 grid grid-cols-1 gap-3 pt-5 sm:grid-cols-2" style={{ borderTop: `1px solid ${mix(brand.primaryColor, 18)}` }}>
+          <div
+            className="mt-8 grid grid-cols-1 gap-3 pt-5 sm:grid-cols-2"
+            style={{ borderTop: `1px solid ${mix(brand.primaryColor, 18)}` }}
+          >
             <button
               data-wf="b-4-0"
               type="button"

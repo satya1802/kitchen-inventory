@@ -7,9 +7,8 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { Button, Input, Label } = UI;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+
 const { Check, ArrowLeft, AlertCircle, CheckCircle } = Icons;
 
 const PRODUCT = "Larder";
@@ -81,7 +80,9 @@ export default function Screen() {
       return;
     }
     if (!EMAIL_RE.test(value)) {
-      setEmailError("That is not a full email address. Check for a missing @ or a typo in the domain.");
+      setEmailError(
+        "That is not a full email address. Check for a missing @ or a typo in the domain.",
+      );
       emailRef.current && emailRef.current.focus();
       return;
     }
@@ -93,7 +94,9 @@ export default function Screen() {
     later(() => {
       setSending(false);
       if (willFail) {
-        setSendError("Our mail service did not take the request just now. Your address is still in the field, send it again.");
+        setSendError(
+          "Our mail service did not take the request just now. Your address is still in the field, send it again.",
+        );
         return;
       }
       setSent(true);
@@ -131,13 +134,21 @@ export default function Screen() {
 
   const label = "block text-[11px] font-bold uppercase tracking-[0.18em]";
   const inputCls = "lr-input lr-focus h-11 w-full px-3 text-base";
-  const inputStyle = { border: "2px solid " + INK, borderRadius: brand.radius, backgroundColor: PAPER, color: INK };
+  const inputStyle = {
+    border: "2px solid " + INK,
+    borderRadius: brand.radius,
+    backgroundColor: PAPER,
+    color: INK,
+  };
   const disabledStyle = { ...inputStyle, borderColor: MUTED, color: MUTED, backgroundColor: PAPER };
 
   const linkBorder = linkState === "valid" ? INK : ACCENT;
 
   return (
-    <div className="min-h-screen w-full" style={{ backgroundColor: PAPER, color: INK, fontFamily: brand.fontBody }}>
+    <div
+      className="min-h-screen w-full"
+      style={{ backgroundColor: PAPER, color: INK, fontFamily: brand.fontBody }}
+    >
       <style>{`
         .lr-focus:focus-visible { outline: 2px solid ${INK}; outline-offset: 2px; }
         .lr-input::placeholder { color: ${MUTED}; }
@@ -156,14 +167,19 @@ export default function Screen() {
       <div className="mx-auto grid max-w-6xl gap-12 px-6 py-10 lg:grid-cols-12 lg:gap-16 lg:py-16">
         <aside className="lg:col-span-4">
           <div className="pb-4" style={{ borderBottom: "2px solid " + INK }}>
-            <p className="text-xl font-bold uppercase tracking-[0.3em]" style={{ fontFamily: brand.fontHeading }}>
+            <p
+              className="text-xl font-bold uppercase tracking-[0.3em]"
+              style={{ fontFamily: brand.fontHeading }}
+            >
               {PRODUCT}
             </p>
             <p className="mt-1 text-sm" style={{ color: MUTED }}>
               Kitchen inventory, one account, one list.
             </p>
           </div>
-          <h2 className="mt-6 text-[11px] font-bold uppercase tracking-[0.18em]">How resets work</h2>
+          <h2 className="mt-6 text-[11px] font-bold uppercase tracking-[0.18em]">
+            How resets work
+          </h2>
           <ul className="mt-3 space-y-3 text-sm leading-6">
             {RAIL_NOTES.map((n) => (
               <li key={n} className="pl-4" style={{ borderLeft: "2px solid " + INK, color: MUTED }}>
@@ -181,12 +197,26 @@ export default function Screen() {
           >
             Reset your password
           </h1>
-          <p data-wf="b-1-0" className="mt-4 max-w-[60ch] text-base leading-6" style={{ color: MUTED }}>
-            Enter the email address for your account and we will send you a link to set a new password.
+          <p
+            data-wf="b-1-0"
+            className="mt-4 max-w-[60ch] text-base leading-6"
+            style={{ color: MUTED }}
+          >
+            Enter the email address for your account and we will send you a link to set a new
+            password.
           </p>
 
-          <form data-wf="b-2-0" onSubmit={requestLink} noValidate className="mt-8 p-6" style={{ border: "2px solid " + INK }}>
-            <h2 className="text-lg font-bold tracking-tight" style={{ fontFamily: brand.fontHeading }}>
+          <form
+            data-wf="b-2-0"
+            onSubmit={requestLink}
+            noValidate
+            className="mt-8 p-6"
+            style={{ border: "2px solid " + INK }}
+          >
+            <h2
+              className="text-lg font-bold tracking-tight"
+              style={{ fontFamily: brand.fontHeading }}
+            >
               Request a reset link
             </h2>
 
@@ -216,7 +246,12 @@ export default function Screen() {
                 style={emailError ? { ...inputStyle, borderColor: ACCENT } : inputStyle}
               />
               {emailError ? (
-                <p id="reset-email-error" role="alert" className="lr-enter mt-2 flex gap-2 text-sm font-medium" style={{ color: ACCENT }}>
+                <p
+                  id="reset-email-error"
+                  role="alert"
+                  className="lr-enter mt-2 flex gap-2 text-sm font-medium"
+                  style={{ color: ACCENT }}
+                >
                   <AlertCircle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
                   {emailError}
                 </p>
@@ -235,26 +270,41 @@ export default function Screen() {
             </Button>
 
             {cooldown > 0 ? (
-              <p className="mt-3 text-sm" style={{ color: MUTED, fontVariantNumeric: "tabular-nums" }}>
+              <p
+                className="mt-3 text-sm"
+                style={{ color: MUTED, fontVariantNumeric: "tabular-nums" }}
+              >
                 You can ask for another link in {cooldown}s.
               </p>
             ) : null}
 
             {sent ? (
-              <div className="lr-enter mt-5 p-4" style={{ border: "2px solid " + INK }} role="status">
+              <div
+                className="lr-enter mt-5 p-4"
+                style={{ border: "2px solid " + INK }}
+                role="status"
+              >
                 <p className="flex gap-2 text-sm font-bold">
                   <CheckCircle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
                   Link sent, if that address has an account
                 </p>
                 <p className="mt-2 text-sm leading-6" style={{ color: MUTED }}>
-                  If {PRODUCT} has an account for <span className="font-medium" style={{ color: INK }}>{email.trim()}</span>, a link to
-                  set a new password is on the way. It can be used once and runs out in 15 minutes.
+                  If {PRODUCT} has an account for{" "}
+                  <span className="font-medium" style={{ color: INK }}>
+                    {email.trim()}
+                  </span>
+                  , a link to set a new password is on the way. It can be used once and runs out in
+                  15 minutes.
                 </p>
               </div>
             ) : null}
 
             {sendError ? (
-              <div className="lr-enter mt-5 p-4" role="alert" style={{ border: "2px solid " + ACCENT }}>
+              <div
+                className="lr-enter mt-5 p-4"
+                role="alert"
+                style={{ border: "2px solid " + ACCENT }}
+              >
                 <p className="flex gap-2 text-sm font-bold" style={{ color: ACCENT }}>
                   <AlertCircle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
                   Link not sent
@@ -273,7 +323,10 @@ export default function Screen() {
             className="mt-8 p-6"
             style={{ border: "2px solid " + linkBorder }}
           >
-            <h2 className="text-lg font-bold tracking-tight" style={{ fontFamily: brand.fontHeading }}>
+            <h2
+              className="text-lg font-bold tracking-tight"
+              style={{ fontFamily: brand.fontHeading }}
+            >
               Set a new password
             </h2>
 
@@ -281,17 +334,29 @@ export default function Screen() {
               className="mt-4 flex items-baseline justify-between gap-4 pb-3"
               style={{ borderBottom: "2px solid " + linkBorder }}
             >
-              <span className="text-[11px] font-bold uppercase tracking-[0.18em]">Your reset link</span>
+              <span className="text-[11px] font-bold uppercase tracking-[0.18em]">
+                Your reset link
+              </span>
               <span
                 className="text-sm font-bold"
-                style={{ fontVariantNumeric: "tabular-nums", color: linkState === "valid" ? INK : ACCENT }}
+                style={{
+                  fontVariantNumeric: "tabular-nums",
+                  color: linkState === "valid" ? INK : ACCENT,
+                }}
               >
-                {linkState === "valid" ? "Valid, " + clock + " left" : linkState === "expired" ? "Expired" : "Cancelled"}
+                {linkState === "valid"
+                  ? "Valid, " + clock + " left"
+                  : linkState === "expired"
+                    ? "Expired"
+                    : "Cancelled"}
               </span>
             </div>
 
             {linkState !== "valid" ? (
-              <div className="lr-enter mt-4 pl-4 text-sm leading-6" style={{ borderLeft: "2px solid " + ACCENT, color: MUTED }}>
+              <div
+                className="lr-enter mt-4 pl-4 text-sm leading-6"
+                style={{ borderLeft: "2px solid " + ACCENT, color: MUTED }}
+              >
                 {linkState === "superseded"
                   ? "You just asked for a new link, so this one stopped working. Open the newest email from " +
                     PRODUCT +
@@ -322,10 +387,21 @@ export default function Screen() {
                 aria-invalid={pwError ? "true" : undefined}
                 aria-describedby={"new-password-help" + (pwError ? " new-password-error" : "")}
                 className={inputCls}
-                style={linkState !== "valid" ? disabledStyle : pwError ? { ...inputStyle, borderColor: ACCENT } : inputStyle}
+                style={
+                  linkState !== "valid"
+                    ? disabledStyle
+                    : pwError
+                      ? { ...inputStyle, borderColor: ACCENT }
+                      : inputStyle
+                }
               />
               {pwError ? (
-                <p id="new-password-error" role="alert" className="lr-enter mt-2 flex gap-2 text-sm font-medium" style={{ color: ACCENT }}>
+                <p
+                  id="new-password-error"
+                  role="alert"
+                  className="lr-enter mt-2 flex gap-2 text-sm font-medium"
+                  style={{ color: ACCENT }}
+                >
                   <AlertCircle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
                   {pwError}
                 </p>
@@ -351,12 +427,25 @@ export default function Screen() {
                   if (pw2Error) setPw2Error("");
                 }}
                 aria-invalid={pw2Error ? "true" : undefined}
-                aria-describedby={"confirm-password-help" + (pw2Error ? " confirm-password-error" : "")}
+                aria-describedby={
+                  "confirm-password-help" + (pw2Error ? " confirm-password-error" : "")
+                }
                 className={inputCls}
-                style={linkState !== "valid" ? disabledStyle : pw2Error ? { ...inputStyle, borderColor: ACCENT } : inputStyle}
+                style={
+                  linkState !== "valid"
+                    ? disabledStyle
+                    : pw2Error
+                      ? { ...inputStyle, borderColor: ACCENT }
+                      : inputStyle
+                }
               />
               {pw2Error ? (
-                <p id="confirm-password-error" role="alert" className="lr-enter mt-2 flex gap-2 text-sm font-medium" style={{ color: ACCENT }}>
+                <p
+                  id="confirm-password-error"
+                  role="alert"
+                  className="lr-enter mt-2 flex gap-2 text-sm font-medium"
+                  style={{ color: ACCENT }}
+                >
                   <AlertCircle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
                   {pw2Error}
                 </p>
@@ -381,7 +470,11 @@ export default function Screen() {
             ) : null}
 
             {saved ? (
-              <div className="lr-enter mt-5 p-4" role="status" style={{ border: "2px solid " + INK }}>
+              <div
+                className="lr-enter mt-5 p-4"
+                role="status"
+                style={{ border: "2px solid " + INK }}
+              >
                 <p className="flex gap-2 text-sm font-bold">
                   <CheckCircle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
                   New password saved
