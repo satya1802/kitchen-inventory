@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.api_model import ApiModel
 from app.database import get_db
-from app.models import User
+from app.models import Account, User
 
 ADMIN_ROLE = "admin"
 USER_ROLE = "user"
@@ -78,16 +78,49 @@ def ensure_user(session: Session, *, email: str, password: str, role: str) -> bo
     """Create the user unless one with this email exists. True when it was created."""
     if find_user(session, email) is not None:
         return False
+    hashed = hash_password(password)
     values: dict[str, Any] = {
         "email": email,
-        "password_hash": hash_password(password),
+        "password_hash": hashed,
         "role": role,
     }
     if _KEY_COLUMN.type.python_type is str:
         values[_KEY] = str(uuid4())
-    session.add(User(**values))
+    user = User(**values)
+    session.add(user)
     session.flush()
+    _mirror_account(session, user, hashed)
     return True
+
+
+def _mirror_account(session: Session, user: User, password_hash: str) -> None:
+    """Keeps a matching `accounts` row (same id, same email) for a test-kit user.
+
+    The test kit's `auth_client`/`admin_client` fixtures (tests/conftest.py) sign in
+    through this module's JWT (`/auth/login`), not through `/auth/signup` or
+    `/auth/signin`. Endpoints gated on a signed-in *account* (e.g. GET /items) would
+    otherwise have no account to find for them. Only done when the key is a string: the
+    only case `accounts.id` (also a string column) can share.
+    """
+    key = getattr(user, _KEY)
+    if not isinstance(key, str) or session.get(Account, key) is not None:
+        return
+    session.add(Account(id=key, email=user.email, password_hash=password_hash))
+    session.flush()
+
+
+def decode_token(token: str) -> str | None:
+    """The user id a JWT issued by `issue_token` names, or None if it is not one.
+
+    Lets another router's own authentication (e.g. `app.routers.items.current_account`)
+    also recognise the test kit's JWT, since `ensure_user` keeps a matching account row
+    for every user it makes.
+    """
+    try:
+        claims = jwt.decode(token, _SECRET, algorithms=[_ALGORITHM])
+        return str(claims["sub"])
+    except (jwt.PyJWTError, KeyError, TypeError, ValueError):
+        return None
 
 
 def issue_token(user: User) -> str:

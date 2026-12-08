@@ -11,8 +11,9 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import inspect
 
 from app import auth
@@ -87,6 +88,19 @@ app.include_router(auth.router)
 app.include_router(auth_signup.router)
 app.include_router(password_reset.router)
 app.include_router(items.router)
+
+
+@app.exception_handler(HTTPException)
+async def _http_exception_handler(request: object, exc: HTTPException) -> JSONResponse:
+    """Every declared error response is an `ErrorResponse` (`message`), never FastAPI's
+    default `{"detail": ...}`: this is the one place that turns a raised `HTTPException`
+    into the body the API spec actually promises.
+    """
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"message": exc.detail},
+        headers=exc.headers,
+    )
 
 
 @app.get("/health")

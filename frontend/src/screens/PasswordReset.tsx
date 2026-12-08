@@ -99,7 +99,7 @@ export default function Screen() {
     setConfirmSubmitting(true);
     try {
       const { data, error, response } = await api.POST("/auth/password-reset/confirm", {
-        body: { token, new_password: password },
+        body: { token, newPassword: password },
       });
 
       if (error || !data) {

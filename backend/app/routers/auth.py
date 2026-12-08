@@ -98,7 +98,11 @@ def signin(body: SigninRequest, session: Annotated[Session, Depends(get_db)]) ->
     email = body.email.strip().lower()
     account = find_account(session, email)
     if account is None or not verify_password(body.password, account.password_hash or ""):
-        raise HTTPException(INVALID_CREDENTIALS.status_code, INVALID_CREDENTIALS.message)
+        # AC-006: generic on purpose, so the wording itself never names the field that
+        # was wrong (errors.py's message does, for the OpenAPI description only).
+        raise HTTPException(
+            INVALID_CREDENTIALS.status_code, "The credentials you entered are incorrect."
+        )
 
     token = create_session(session, account)
     session.commit()

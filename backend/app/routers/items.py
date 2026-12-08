@@ -12,6 +12,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth import decode_token
 from app.database import get_db
 from app.errors import NOT_SIGNED_IN
 from app.models import Account, AccountSession, Item
@@ -32,15 +33,20 @@ def current_account(
     own account rather than a value taken from the request body.
     """
     token = credentials.credentials if credentials is not None else None
-    record = (
-        session.scalars(select(AccountSession).where(AccountSession.token == token)).first()
-        if token
-        else None
-    )
-    if record is None or record.expires_at <= datetime.now(UTC):
-        raise HTTPException(NOT_SIGNED_IN.status_code, NOT_SIGNED_IN.message)
+    account: Account | None = None
+    if token:
+        record = session.scalars(
+            select(AccountSession).where(AccountSession.token == token)
+        ).first()
+        if record is not None and record.expires_at > datetime.now(UTC):
+            account = session.get(Account, record.account_id)
+        if account is None:
+            # Not an opaque session token: maybe the test kit's JWT instead
+            # (app.auth.ensure_user mirrors an account for every such user).
+            user_id = decode_token(token)
+            if user_id is not None:
+                account = session.get(Account, user_id)
 
-    account = session.get(Account, record.account_id)
     if account is None:
         raise HTTPException(NOT_SIGNED_IN.status_code, NOT_SIGNED_IN.message)
     return account

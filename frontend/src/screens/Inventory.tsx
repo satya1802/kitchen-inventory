@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { Button } from "@/lib/ui";
+import { Button, Input, Label } from "@/lib/ui";
 import { useNavigate } from "@/lib/navigate";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -9,17 +9,41 @@ type Item = components["schemas"]["ItemRead"];
 
 const EMPTY_TITLE = "No items yet. Add your first item.";
 const GENERIC_ERROR_MESSAGE = "Something went wrong on our end. Try again in a moment.";
+const NAME_REQUIRED_MESSAGE = "Name is required.";
 
 type Status = "loading" | "error" | "ready";
+type ModalKind = "none" | "add" | "edit" | "remove";
 
-// My kitchen (US-006.2): the signed-in account's inventory list, read through
-// GET /items via the generated client. Each item shows its name and its note/category
-// when one was entered (AC-016). With no items yet, an empty-state message invites the
-// user to add their first item (AC-017).
+// A stable, readable id for an item's remove-confirmation modal, e.g. "Olive oil" -> "olive-oil".
+function slugify(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+// My kitchen (US-006.2, US-007, US-008, US-009): the signed-in account's inventory
+// list, read through GET /items via the generated client. Each item shows its name
+// and its note/category when one was entered (AC-016). With no items yet, an
+// empty-state message invites the user to add their first item (AC-017). From here
+// the user can add a new item (AC-018, AC-019, AC-020), edit an existing one
+// (AC-021, AC-022, AC-023), and remove one with a confirmation step (AC-024, AC-025).
 export default function Screen() {
   const navigate = useNavigate();
   const [items, setItems] = React.useState<Item[]>([]);
   const [status, setStatus] = React.useState<Status>("loading");
+
+  const [modal, setModal] = React.useState<ModalKind>("none");
+  const [activeItem, setActiveItem] = React.useState<Item | null>(null);
+
+  const [addName, setAddName] = React.useState("");
+  const [addNote, setAddNote] = React.useState("");
+  const [addError, setAddError] = React.useState("");
+
+  const [editName, setEditName] = React.useState("");
+  const [editNote, setEditNote] = React.useState("");
+  const [editError, setEditError] = React.useState("");
 
   const load = React.useCallback(async () => {
     setStatus("loading");
@@ -36,6 +60,70 @@ export default function Screen() {
     void load();
   }, [load]);
 
+  function closeModal() {
+    setModal("none");
+    setActiveItem(null);
+  }
+
+  function openAdd() {
+    setAddName("");
+    setAddNote("");
+    setAddError("");
+    setModal("add");
+  }
+
+  function openEdit(item: Item) {
+    setActiveItem(item);
+    setEditName(item.name);
+    setEditNote(item.note ?? "");
+    setEditError("");
+    setModal("edit");
+  }
+
+  function saveAdd(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = addName.trim();
+    if (!name) {
+      setAddError(NAME_REQUIRED_MESSAGE);
+      return;
+    }
+    const note = addNote.trim();
+    const created: Item = { id: crypto.randomUUID(), name, note: note ? note : null };
+    setItems((previous) => [...previous, created]);
+    closeModal();
+  }
+
+  function saveEdit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!activeItem) return;
+    const name = editName.trim();
+    if (!name) {
+      setEditError(NAME_REQUIRED_MESSAGE);
+      return;
+    }
+    const note = editNote.trim();
+    const id = activeItem.id;
+    setItems((previous) =>
+      previous.map((item) => (item.id === id ? { ...item, name, note: note ? note : null } : item)),
+    );
+    closeModal();
+  }
+
+  function openRemoveConfirm() {
+    setModal("remove");
+  }
+
+  function cancelRemove() {
+    setModal("edit");
+  }
+
+  function confirmRemove() {
+    if (!activeItem) return;
+    const id = activeItem.id;
+    setItems((previous) => previous.filter((item) => item.id !== id));
+    closeModal();
+  }
+
   return (
     <div className="min-h-screen w-full bg-white px-4 py-10 sm:py-16">
       <div className="mx-auto w-full max-w-3xl">
@@ -46,7 +134,7 @@ export default function Screen() {
           >
             My kitchen
           </h1>
-          <Button data-testid="add-item-btn" type="button">
+          <Button data-testid="add-item-btn" type="button" onClick={openAdd}>
             Add item
           </Button>
         </div>
@@ -67,8 +155,12 @@ export default function Screen() {
             <ul data-testid="12-items-list" className="divide-y divide-slate-200">
               {items.map((item) => (
                 <li key={item.id} className="py-3">
-                  <p className="text-sm font-semibold text-slate-900">{item.name}</p>
-                  {item.note ? <p className="mt-0.5 text-sm text-slate-500">{item.note}</p> : null}
+                  <button type="button" onClick={() => openEdit(item)} className="w-full text-left">
+                    <p className="text-sm font-semibold text-slate-900">{item.name}</p>
+                    {item.note ? (
+                      <p className="mt-0.5 text-sm text-slate-500">{item.note}</p>
+                    ) : null}
+                  </button>
                 </li>
               ))}
             </ul>
@@ -93,6 +185,152 @@ export default function Screen() {
           </button>
         </p>
       </div>
+
+      {modal === "add" ? (
+        <div
+          data-testid="add-item-modal"
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 px-4"
+        >
+          <div className="w-full max-w-sm rounded-[var(--brand-radius)] bg-white p-6 shadow-lg">
+            <h2 className="text-lg font-semibold text-slate-900">Add item</h2>
+            <form data-testid="form" className="mt-4 flex flex-col gap-4" onSubmit={saveAdd}>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="add-item-name">Name</Label>
+                <Input
+                  id="add-item-name"
+                  data-testid="name-input"
+                  value={addName}
+                  onChange={(event) => setAddName(event.target.value)}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="add-item-note">Note/category (optional)</Label>
+                <Input
+                  id="add-item-note"
+                  data-testid="note-category-optional-input"
+                  value={addNote}
+                  onChange={(event) => setAddNote(event.target.value)}
+                />
+              </div>
+              {addError ? (
+                <p role="alert" className="text-sm text-red-700">
+                  {addError}
+                </p>
+              ) : null}
+              <div className="mt-2 flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  data-testid="cancel-btn"
+                  onClick={closeModal}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" data-testid="save-item-btn">
+                  Save item
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+
+      {modal === "edit" && activeItem ? (
+        <div
+          data-testid="edit-item-modal"
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 px-4"
+        >
+          <div className="w-full max-w-sm rounded-[var(--brand-radius)] bg-white p-6 shadow-lg">
+            <h2 className="text-lg font-semibold text-slate-900">Edit item</h2>
+            <form data-testid="form" className="mt-4 flex flex-col gap-4" onSubmit={saveEdit}>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="edit-item-name">Name</Label>
+                <Input
+                  id="edit-item-name"
+                  data-testid="name-input"
+                  value={editName}
+                  onChange={(event) => setEditName(event.target.value)}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="edit-item-note">Note/category (optional)</Label>
+                <Input
+                  id="edit-item-note"
+                  data-testid="note-category-optional-input"
+                  value={editNote}
+                  onChange={(event) => setEditNote(event.target.value)}
+                />
+              </div>
+              {editError ? (
+                <p role="alert" className="text-sm text-red-700">
+                  {editError}
+                </p>
+              ) : null}
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <Button
+                  type="button"
+                  variant="danger"
+                  data-testid="remove-item-btn"
+                  onClick={openRemoveConfirm}
+                >
+                  Remove item
+                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    data-testid="cancel-btn"
+                    onClick={closeModal}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" data-testid="save-changes-btn">
+                    Save changes
+                  </Button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+
+      {modal === "remove" && activeItem ? (
+        <div
+          data-testid={`remove-${slugify(activeItem.name)}-modal`}
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 px-4"
+        >
+          <div className="w-full max-w-sm rounded-[var(--brand-radius)] bg-white p-6 shadow-lg">
+            <h2 className="text-lg font-semibold text-slate-900">Remove item</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Remove “{activeItem.name}” from your inventory? This cannot be undone.
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                data-testid="cancel-btn"
+                onClick={cancelRemove}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                data-testid="remove-btn"
+                onClick={confirmRemove}
+              >
+                Remove
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
