@@ -103,4 +103,25 @@ describe("SignUp screen", () => {
 
     await waitFor(() => expect(getSessionToken()).toBe(token));
   });
+
+  it("[AC-027] the create-account button fills the width of its centered, max-width card", () => {
+    const { container } = renderScreen();
+
+    const card = container.querySelector("form[data-testid='form-1']")?.parentElement;
+    expect(card?.className).toContain("max-w-[460px]");
+    expect(screen.getByTestId("create-account-btn").className).toContain("w-full");
+  });
+
+  it("[AC-031] never asks for payment, billing or subscription details", () => {
+    const { container } = renderScreen();
+
+    expect(screen.queryByText(/payment/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/billing/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/subscri/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/credit card/i)).not.toBeInTheDocument();
+    expect(container.querySelector("[data-testid*='payment']")).toBeNull();
+    expect(container.querySelector("[data-testid*='billing']")).toBeNull();
+    expect(container.querySelector("[data-testid*='subscri']")).toBeNull();
+    expect(container.querySelector("[data-testid*='card']")).toBeNull();
+  });
 });

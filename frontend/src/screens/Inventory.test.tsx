@@ -89,6 +89,42 @@ describe("Inventory screen", () => {
     expect(screen.getByTestId("new-here-read-the-getting-started-n-link")).toBeInTheDocument();
   });
 
+  it("[AC-026] the add-item modal scrolls its own content instead of overflowing the phone screen", async () => {
+    const user = userEvent.setup();
+    get.mockResolvedValue({ data: { items: [] }, error: undefined, response: { status: 200 } });
+    renderScreen();
+
+    await screen.findByTestId("no-items-yet-add-your-first-item-empty");
+    await user.click(screen.getByTestId("add-item-btn"));
+
+    const modal = await screen.findByTestId("add-item-modal");
+    const card = modal.firstElementChild as HTMLElement;
+    expect(card.className).toContain("max-h-[90vh]");
+    expect(card.className).toContain("overflow-y-auto");
+    // The buttons stack full-width on a phone and sit side by side once there is room,
+    // keeping every control reachable one-handed without horizontal scrolling.
+    const cancel = screen.getByTestId("cancel-btn");
+    expect(cancel.className).toContain("w-full");
+    expect(cancel.className).toContain("sm:w-auto");
+  });
+
+  it("[AC-026] the edit-item modal's remove, cancel and save controls stack for one-handed phone use", async () => {
+    const user = userEvent.setup();
+    get.mockResolvedValue({
+      data: { items: [{ id: crypto.randomUUID(), name: "Olive oil", note: null }] },
+      error: undefined,
+      response: { status: 200 },
+    });
+    renderScreen();
+
+    await user.click(await screen.findByText("Olive oil"));
+    const modal = await screen.findByTestId("edit-item-modal");
+    const card = modal.firstElementChild as HTMLElement;
+    expect(card.className).toContain("overflow-y-auto");
+    expect(screen.getByTestId("remove-item-btn").className).toContain("w-full");
+    expect(screen.getByTestId("save-changes-btn").className).toContain("sm:w-auto");
+  });
+
   it("[AC-030] points a brand-new user with an empty inventory to the getting-started notes", async () => {
     get.mockResolvedValue({
       data: { items: [] },
@@ -371,5 +407,25 @@ describe("Inventory screen", () => {
       await screen.findByText("Something went wrong on our end. Try again in a moment."),
     ).toBeInTheDocument();
     expect(screen.getByTestId("remove-olive-oil-modal")).toBeInTheDocument();
+  });
+
+  it("[AC-031] never asks for payment, billing or subscription details", async () => {
+    get.mockResolvedValue({
+      data: { items: [{ id: crypto.randomUUID(), name: "Olive oil", note: "Pantry" }] },
+      error: undefined,
+      response: { status: 200 },
+    });
+    const { container } = renderScreen();
+
+    await screen.findByText("Olive oil");
+
+    expect(screen.queryByText(/payment/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/billing/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/subscri/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/credit card/i)).not.toBeInTheDocument();
+    expect(container.querySelector("[data-testid*='payment']")).toBeNull();
+    expect(container.querySelector("[data-testid*='billing']")).toBeNull();
+    expect(container.querySelector("[data-testid*='subscri']")).toBeNull();
+    expect(container.querySelector("[data-testid*='card']")).toBeNull();
   });
 });
