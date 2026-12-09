@@ -177,12 +177,43 @@ def current_user(
     raise _refused()
 
 
+def _issue_account_session(session: Session, account: Account) -> str:
+    """An opaque session token for `account`, the same shape `/auth/signin` issues.
+
+    A user made by `/auth/signup` is an `Account`, not a `User`, so `/auth/login` (this
+    module's own test-kit sign-in, which only ever looked in `users`) needs its own way
+    to recognise one. `current_user` above already accepts this token shape (it looks it
+    up in `sessions`), so the token this returns works everywhere a JWT does.
+    """
+    now = datetime.now(UTC)
+    token = secrets.token_urlsafe(32)
+    session.add(
+        AccountSession(
+            token=token,
+            account_id=account.id,
+            created_at=now,
+            last_active_at=now,
+            expires_at=now + timedelta(days=30),
+        )
+    )
+    session.flush()
+    return token
+
+
 @router.post("/login")
 def login(body: LoginRequest, session: Annotated[Session, Depends(get_db)]) -> LoginResponse:
-    user = find_user(session, body.email.strip())
-    if user is None or not verify_password(body.password, user.password_hash or ""):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password.")
-    return LoginResponse(token=issue_token(user))
+    email = body.email.strip()
+    user = find_user(session, email)
+    if user is not None and verify_password(body.password, user.password_hash or ""):
+        return LoginResponse(token=issue_token(user))
+
+    account = session.scalars(select(Account).where(Account.email == email.lower())).first()
+    if account is not None and verify_password(body.password, account.password_hash or ""):
+        token = _issue_account_session(session, account)
+        session.commit()
+        return LoginResponse(token=token)
+
+    raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password.")
 
 
 @router.get("/me")
