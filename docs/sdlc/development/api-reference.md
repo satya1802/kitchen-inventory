@@ -5,8 +5,8 @@
 <!-- sdlc:auto:start endpoints -->
 | Method | Path | Handler | Source | Summary |
 |---|---|---|---|---|
-| POST | /auth/login | login | `backend/app/auth.py:180` | — |
-| GET | /auth/me | me | `backend/app/auth.py:188` | — |
+| POST | /auth/login | login | `backend/app/auth.py:203` | — |
+| GET | /auth/me | me | `backend/app/auth.py:219` | — |
 | POST | /auth/password-reset/confirm | confirm_password_reset | `backend/app/routers/password_reset.py:78` | — |
 | POST | /auth/password-reset/request | request_password_reset | `backend/app/routers/password_reset.py:65` | — |
 | POST | /auth/signin | signin | `backend/app/routers/auth.py:111` | AC-005, AC-006, NFR-004: one generic failure for a wrong email or a wrong password. |
@@ -34,5 +34,5 @@
 <!-- sdlc:auto:end drift -->
 
 <!-- sdlc:auto:start source -->
-Generated from commit `4425747`
+Generated from commit `b10bd01`
 <!-- sdlc:auto:end source -->
